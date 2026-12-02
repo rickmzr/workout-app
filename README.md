@@ -13,6 +13,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - A progress chart for each lift: top weight or estimated 1-rep max, plus best set or total reps for bodyweight moves
 - Works offline once installed
 - Back up your history to a file (or share it to Google Drive or email) and restore it on any phone
+- Optional automatic sync to your Google Drive (see setup below)
 
 ## Install on Android
 1. Open the GitHub Pages link (https://rickmzr.github.io/workout-app/) in **Chrome**.
@@ -27,6 +28,28 @@ Then open http://localhost:8000.
 
 ## Backups
 Your workouts are stored only in the app on your phone, so uninstalling the app or clearing Chrome's site data erases them. Use **History → Save backup** now and then. To move to a new phone, install the app there and use **History → Restore** with your backup file. Restoring only adds workouts that aren't already on the phone; it never deletes anything.
+
+## Google Drive sync
+Once it's set up, the app saves your workouts to a private, hidden app folder in your Google Drive. It syncs when you finish a workout, when you open the app, and when you tap **Sync now**. The app can only see its own file, not the rest of your Drive.
+
+Google requires every app to have its own OAuth client ID, so there's a one-time setup (about 10 minutes):
+
+1. Go to https://console.cloud.google.com/ and create a project (e.g. "Gym Picker").
+2. **APIs & Services → Library**: search for **Google Drive API** and click **Enable**.
+3. **APIs & Services → OAuth consent screen** (also called "Google Auth Platform"):
+   - User type: **External**. App name: Gym Picker. Add your email where asked.
+   - **Data access / Scopes**: add `.../auth/drive.appdata`.
+   - **Audience / Test users**: add your own Gmail address. Leave the app in **Testing**.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized JavaScript origins**: add `https://rickmzr.github.io` (and `http://localhost:8000` if you run it locally).
+   - Create, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
+5. Paste it into `config.js` as `GOOGLE_CLIENT_ID`, then commit and push.
+6. In the app, go to **History → Connect Google Drive**. Google will warn that the app isn't verified; that's expected for a personal app in Testing mode. Tap **Continue**.
+
+Notes:
+- Google gives browser apps one-hour sign-ins. When yours has expired, tapping **Start workout**, finishing a workout, or **Sync now** renews it. You may see a sign-in window flash briefly; if you're asked to pick your account, just tap it.
+- Syncing merges workouts from every phone. **Clear history** also clears the Drive copy, and **Restore** brings workouts back everywhere.
 
 ## Customize
 To add or change exercises, edit `exercises.js`. After you change any file, bump `CACHE` in `sw.js` (e.g. `gym-picker-v2`) so installed copies pick up the update.

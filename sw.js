@@ -1,6 +1,6 @@
 // Offline support: cache the app shell, serve cache-first, refresh in background.
-const CACHE = "gym-picker-v5";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "exercises.js", "manifest.webmanifest",
+const CACHE = "gym-picker-v6";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "exercises.js", "config.js", "drive-sync.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -11,7 +11,8 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  // only handle this app's own files; Google sign-in and Drive requests go straight to the network
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((cached) => {
     const fresh = fetch(e.request).then((res) => {
       if (res.ok && new URL(e.request.url).origin === location.origin) {

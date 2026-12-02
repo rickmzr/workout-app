@@ -366,14 +366,23 @@ function finishSession() {
       reps: Array.from({ length: setsDone[i] }, (_, k) => session.reps[i][k] ?? null) }))
     .filter((e) => e.sets.length > 0);
   const hist = store.get("history", []);
+  if (sets === 0) {   // ended before logging anything: nothing to save
+    store.del("session"); session = null;
+    $("doneStats").textContent = "No sets logged, so nothing was saved.";
+    $("doneSync").textContent = "";
+    show("done");
+    return;
+  }
   hist.unshift({ date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises });
   store.set("history", hist.slice(0, MAX_HISTORY));
   store.del("session"); session = null;
   $("doneStats").textContent = `${mins} min · ${sets} sets · ${exercises.length} exercises`;
   show("done");
+  document.dispatchEvent(new Event("history-changed"));
+  document.dispatchEvent(new Event("workout-finished"));
 }
 $("againBtn").addEventListener("click", () => { renderSetup(); show("setup"); });
-$("startBtn").addEventListener("click", () => { unlockAudio(); startSession(); });
+$("startBtn").addEventListener("click", () => { unlockAudio(); document.dispatchEvent(new Event("workout-start")); startSession(); });
 
 // ---------- rest alert: vibrate + beep ----------
 let audioCtx = null;
@@ -398,6 +407,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // ---------- history ----------
 function renderHistory() {
   renderBackupStatus();
+  if (typeof renderDriveCard === "function") renderDriveCard();
   const hist = store.get("history", []);
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
@@ -619,7 +629,16 @@ window.addEventListener("resize", () => {
   if (currentScreen() === "progressDetail" && +el.dataset.w !== el.clientWidth) openDetail($("detailName").textContent, detailMetric);
 });
 $("clearHistory").addEventListener("click", () => {
-  if (confirm("Delete all workout history from this phone? Save a backup first if you might want it back.")) { store.del("history"); renderHistory(); }
+  const synced = typeof drive !== "undefined" && drive.state().connected;
+  const msg = synced
+    ? "Delete all workout history from this phone AND from Google Drive? Save a backup first if you might want it back."
+    : "Delete all workout history from this phone? Save a backup first if you might want it back.";
+  if (!confirm(msg)) return;
+  // remember what was deleted so a Drive sync doesn't bring it back
+  store.set("deleted", [...new Set([...store.get("deleted", []), ...store.get("history", []).map((h) => h.date)])]);
+  store.del("history"); renderHistory();
+  document.dispatchEvent(new Event("history-changed"));
+  if (synced) syncFromTap();
 });
 
 // ---------- backup & restore ----------
@@ -635,7 +654,10 @@ function markBackedUp() { store.set("lastBackup", { date: Date.now(), count: sto
 function renderBackupStatus() {
   const n = store.get("history", []).length, last = store.get("lastBackup", null);
   const el = $("backupStatus");
-  if (!last) {
+  const ds = typeof drive !== "undefined" && driveEnabled ? drive.state() : {};
+  if (ds.connected && ds.lastSync) {
+    el.innerHTML = `Your workouts are synced to Google Drive. You can also save a backup file to keep yourself.`;
+  } else if (!last) {
     el.innerHTML = n ? `<span class="warn">Not backed up yet.</span> ${n} workout${n > 1 ? "s" : ""} are only on this phone.` : "Nothing to back up yet.";
   } else {
     const days = Math.floor((Date.now() - last.date) / 86400000);
@@ -678,7 +700,13 @@ $("restoreFile").addEventListener("change", async (e) => {
   if (!confirm(`Backup has ${incoming.length} workout${incoming.length > 1 ? "s" : ""}, ${fresh.length} of them new. Add the ${fresh.length} new workout${fresh.length > 1 ? "s" : ""} to this phone?`)) return;
   const merged = [...current, ...fresh].sort((a, b) => b.date - a.date).slice(0, MAX_HISTORY);
   store.set("history", merged);
+  // restoring brings workouts back even if they'd been cleared before
+  const restored = new Set(fresh.map((h) => h.date));
+  store.set("deleted", store.get("deleted", []).filter((d) => !restored.has(d)));
+  store.set("undeleted", [...new Set([...store.get("undeleted", []), ...restored])]); // tells Drive sync to forget these deletions
   renderHistory();
+  document.dispatchEvent(new Event("history-changed"));
+  if (typeof syncQuietly === "function") syncQuietly();
   alert(`Restored ${fresh.length} workout${fresh.length > 1 ? "s" : ""}.`);
 });
 

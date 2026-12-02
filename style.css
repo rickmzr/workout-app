@@ -121,6 +121,11 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .backup .row { margin-top: 12px; }
 .backup .share { width: 100%; margin-top: 10px; }
 .backup .warn { color: var(--warm); }
+.backup .wide { width: 100%; margin-top: 12px; }
+.backup code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+.small-note { font-size: 14px; margin: 8px 0 0; }
+.ok { color: var(--accent); font-weight: 700; }
+.warn { color: var(--warm); }
 .history-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .history-list li { background: var(--surface); border-radius: var(--radius); padding: 14px; }
 .history-list .when { color: var(--muted); font-size: 13px; }

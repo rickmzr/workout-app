@@ -114,6 +114,7 @@
         <div class="big-emoji" aria-hidden="true">💪</div>
         <h2>Workout complete</h2>
         <p id="doneStats"></p>
+        <p id="doneSync" class="muted small-note"></p>
       </div>
       <button id="againBtn" class="primary big">New workout</button>
     </section>
@@ -124,8 +125,9 @@
         <button id="historyBack" class="ghost small">‹ Back</button>
         <h2>History</h2>
       </div>
+      <div id="driveCard" class="card backup"></div>
       <div class="card backup">
-        <h3>Backup</h3>
+        <h3>Backup file</h3>
         <p id="backupStatus" class="muted"></p>
         <div class="row">
           <button id="backupSave" class="primary">Save backup</button>
@@ -168,7 +170,9 @@
     </section>
   </main>
 
+  <script src="config.js"></script>
   <script src="exercises.js"></script>
   <script src="app.js"></script>
+  <script src="drive-sync.js"></script>
 </body>
 </html>
