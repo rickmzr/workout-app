@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111418">
+  <script>
+    // apply a saved theme before the page draws (avoids a flash of the wrong colors)
+    try { const t = JSON.parse(localStorage.getItem("settings") || "{}").theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+  </script>
   <meta name="description" content="Pick your time and muscle group, get a workout.">
   <title>Gym Picker</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -34,6 +38,11 @@
       <div class="segmented" id="equipChips" role="radiogroup" aria-label="Equipment"></div>
 
       <button id="buildBtn" class="primary big" disabled>Build my workout</button>
+
+      <div class="appearance">
+        <h2>Appearance</h2>
+        <div class="segmented" id="themeChips" role="radiogroup" aria-label="Appearance"></div>
+      </div>
     </section>
 
     <!-- PLAN -->

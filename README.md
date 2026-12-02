@@ -13,6 +13,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Workout history is stored on your phone, with the weights for every set
 - A progress chart for each lift: top weight or estimated 1-rep max, plus best set or total reps for bodyweight moves
 - Works offline once installed
+- Light and dark mode: follows your phone's setting, or pick one under **Appearance** on the home screen
 - Back up your history to a file (or share it to Google Drive or email) and restore it on any phone
 - Optional automatic sync to your Google Drive (see setup below)
 

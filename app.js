@@ -32,6 +32,20 @@ const store = {
 // ---------- state ----------
 const settings = store.get("settings", { time: 30, groups: [], equip: "gym" });
 settings.unit ??= "lb";
+settings.theme ??= "auto";
+
+// ---------- theme ----------
+const THEMES = [{ id: "auto", label: "Auto" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }];
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const root = document.documentElement;
+  if (settings.theme === "auto") delete root.dataset.theme; else root.dataset.theme = settings.theme;
+  // match the phone's status bar to the page background
+  const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+}
+darkQuery.addEventListener?.("change", applyTheme);
+applyTheme();
 let plan = null;      // { time, groups, equip, warmup:[], items:[{ex, sets, rest}] }
 let session = null;   // { plan, idx, setsDone:[], weights:[[...]], reps:[[...]], curWeight:[], curReps:[], unit, startedAt, restEndsAt }
 let ticker = null;
@@ -56,6 +70,8 @@ function renderSetup() {
   $("equipChips").innerHTML = EQUIP.map((e) =>
     `<button class="chip" role="radio" aria-checked="${settings.equip === e.id}" data-equip="${e.id}">${e.label}</button>`).join("");
   $("buildBtn").disabled = settings.groups.length === 0;
+  $("themeChips").innerHTML = THEMES.map((t) =>
+    `<button class="chip" role="radio" aria-checked="${settings.theme === t.id}" data-theme-id="${t.id}">${t.label}</button>`).join("");
 }
 
 $("timeChips").addEventListener("click", (e) => {
@@ -71,6 +87,10 @@ $("groupChips").addEventListener("click", (e) => {
     settings.groups = settings.groups.includes(id) ? settings.groups.filter((g) => g !== id) : [...settings.groups, id];
   }
   store.set("settings", settings); renderSetup();
+});
+$("themeChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-theme-id]"); if (!b) return;
+  settings.theme = b.dataset.themeId; store.set("settings", settings); applyTheme(); renderSetup();
 });
 $("equipChips").addEventListener("click", (e) => {
   const b = e.target.closest("[data-equip]"); if (!b) return;
