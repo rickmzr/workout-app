@@ -10,6 +10,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Keeps the screen on during a workout and picks up where you left off if the app closes
 - Log the weight for each set (lb or kg). Next time it fills in your last weight and shows what you lifted
 - Workout history is stored on your phone, with the weights for every set
+- A progress chart for each lift, with your best, latest and change since your first logged workout
 - Works offline once installed
 
 ## Install on Android

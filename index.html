@@ -14,7 +14,10 @@
 <body>
   <header class="topbar">
     <h1>Gym Picker</h1>
-    <button id="historyBtn" class="ghost small" aria-label="Workout history">History</button>
+    <nav class="topnav">
+      <button id="progressBtn" class="ghost small">Progress</button>
+      <button id="historyBtn" class="ghost small">History</button>
+    </nav>
   </header>
 
   <main>
@@ -111,6 +114,34 @@
       </div>
       <ul id="historyList" class="history-list"></ul>
       <button id="clearHistory" class="ghost danger small">Clear history</button>
+    </section>
+    <!-- PROGRESS LIST -->
+    <section id="progress" class="screen hidden">
+      <div class="plan-head">
+        <button id="progressBack" class="ghost small">‹ Back</button>
+        <h2>Progress</h2>
+      </div>
+      <p class="hint">Tap a lift to see your weight over time.</p>
+      <ul id="progressList" class="progress-list"></ul>
+    </section>
+
+    <!-- PROGRESS DETAIL -->
+    <section id="progressDetail" class="screen hidden">
+      <div class="plan-head">
+        <button id="detailBack" class="ghost small">‹ Back</button>
+      </div>
+      <h2 id="detailName" class="detail-name"></h2>
+      <div id="detailStats" class="stats"></div>
+      <div class="card chart-card">
+        <div class="chart-title">Top set weight per workout</div>
+        <div id="chart" class="chart"></div>
+        <div id="chartTip" class="chart-tip hidden" role="status" aria-live="polite"></div>
+      </div>
+      <h3 class="section-label">Sessions</h3>
+      <table class="sessions">
+        <thead><tr><th>Date</th><th>Sets</th><th>Top</th></tr></thead>
+        <tbody id="detailTable"></tbody>
+      </table>
     </section>
   </main>
 

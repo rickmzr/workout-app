@@ -15,6 +15,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
 .hidden { display: none !important; }
+svg .hidden { display: none; }
 
 .topbar { display: flex; align-items: center; justify-content: space-between;
   padding: calc(12px + env(safe-area-inset-top)) 16px 12px; position: sticky; top: 0;
@@ -113,3 +114,49 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .history-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .history-list li { background: var(--surface); border-radius: var(--radius); padding: 14px; }
 .history-list .when { color: var(--muted); font-size: 13px; }
+
+/* ---------- progress ---------- */
+.topnav { display: flex; gap: 2px; }
+.progress-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.progress-list button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  background: var(--surface); color: var(--text); padding: 14px; }
+.progress-list .pl-body { flex: 1; min-width: 0; }
+.progress-list .pl-name { font-weight: 600; }
+.progress-list .pl-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.progress-list .pl-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.progress-list .pl-val small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.progress-list .chev { color: var(--muted); font-size: 20px; }
+.up, .pl-val small.up { color: var(--accent); }
+.down, .pl-val small.down { color: var(--danger); }
+.detail-name { font-size: 24px; margin: 4px 0 14px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat { background: var(--surface); border-radius: var(--radius); padding: 12px; }
+.stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.chart-card { position: relative; padding: 14px 10px 8px; }
+.chart-title { color: var(--muted); font-size: 13px; padding: 0 6px 6px; }
+.chart svg { display: block; width: 100%; touch-action: pan-y; }
+.chart .grid { stroke: var(--surface-2); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--accent); opacity: .08; }
+.chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart .dot.pr { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .hot { fill: var(--accent); stroke: var(--text); stroke-width: 2; }
+.chart .lbl { fill: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-empty { color: var(--muted); padding: 30px 6px; text-align: center; }
+.chart-tip { position: absolute; top: 40px; transform: translateX(-50%); background: var(--surface-2); color: var(--text);
+  border-radius: 10px; padding: 8px 10px; font-size: 13px; pointer-events: none; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.chart-tip .tt-date { color: var(--muted); font-size: 12px; }
+.chart-tip .tt-val { font-weight: 700; font-size: 15px; }
+.section-label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 8px; }
+.sessions { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sessions th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--surface-2); }
+.sessions td { padding: 10px 4px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+.sessions td:last-child, .sessions th:last-child { text-align: right; font-weight: 600; }
+.sessions td:nth-child(2) { color: var(--muted); }
+.hist-ex.link { width: 100%; background: none; color: inherit; border-radius: 0; min-height: 0; text-align: left; }
+.hist-ex.link span:first-child { text-decoration: underline; text-decoration-color: var(--surface-2); text-underline-offset: 3px; }

@@ -349,16 +349,179 @@ function renderHistory() {
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
     <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets</div>
-    ${histExercises(h).map((e) => `<div class="hist-ex"><span>${e.name}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
+    ${histExercises(h).map((e) => e.sets.some((w) => w != null)
+      ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${e.name}</span><span>${fmtSets(e)}</span></button>`
+      : `<div class="hist-ex"><span>${e.name}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
     : `<li class="muted">No workouts yet. Go lift something!</li>`;
 }
+// side screens (history / progress) return to whatever main screen you came from
+const SIDE = ["history", "progress", "progressDetail"];
 let returnTo = "setup";
-$("historyBtn").addEventListener("click", () => {
-  const cur = document.querySelector(".screen:not(.hidden)")?.id;
-  if (cur === "history") return;
-  returnTo = cur || "setup"; renderHistory(); show("history");
-});
+let detailFrom = "progress";
+const currentScreen = () => document.querySelector(".screen:not(.hidden)")?.id;
+function openSide(id) {
+  const cur = currentScreen();
+  if (!SIDE.includes(cur)) returnTo = cur || "setup";
+  if (id === "history") renderHistory();
+  if (id === "progress") renderProgressList();
+  show(id);
+}
+$("historyBtn").addEventListener("click", () => openSide("history"));
+$("progressBtn").addEventListener("click", () => openSide("progress"));
 $("historyBack").addEventListener("click", () => show(returnTo));
+$("progressBack").addEventListener("click", () => show(returnTo));
+$("detailBack").addEventListener("click", () => { if (detailFrom === "history") renderHistory(); else renderProgressList(); show(detailFrom); });
+$("historyList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ex]"); if (!b) return;
+  detailFrom = "history"; openDetail(decodeURIComponent(b.dataset.ex));
+});
+$("progressList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ex]"); if (!b) return;
+  detailFrom = "progress"; openDetail(decodeURIComponent(b.dataset.ex));
+});
+
+// ---------- progress ----------
+const KG_PER_LB = 0.45359237;
+const roundHalf = (n) => Math.round(n * 2) / 2;
+const convert = (w, from, to) => (from === to ? w : roundHalf(to === "kg" ? w * KG_PER_LB : w / KG_PER_LB));
+const shortDate = (t) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// chronological points for one exercise, all in the user's current unit
+function seriesFor(name) {
+  const unit = settings.unit;
+  const pts = [];
+  for (const h of store.get("history", [])) {
+    for (const e of histExercises(h)) {
+      if (e.name !== name) continue;
+      const ws = e.sets.filter((w) => w != null).map((w) => convert(w, e.unit, unit));
+      if (ws.length) pts.push({ date: h.date, top: Math.max(...ws), sets: ws, n: e.sets.length });
+    }
+  }
+  return pts.sort((a, b) => a.date - b.date);
+}
+
+function loggedExercises() {
+  const seen = new Map(); // name -> last date
+  for (const h of store.get("history", []))
+    for (const e of histExercises(h))
+      if (e.sets.some((w) => w != null) && !seen.has(e.name)) seen.set(e.name, h.date);
+  return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
+function deltaHtml(d) {
+  if (!d) return `<small>no change</small>`;
+  return `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${roundHalf(d)} ${settings.unit}</small>`;
+}
+
+function renderProgressList() {
+  const names = loggedExercises();
+  $("progressList").innerHTML = names.length ? names.map((n) => {
+    const s = seriesFor(n), last = s[s.length - 1];
+    return `<li><button data-ex="${encodeURIComponent(n)}">
+      <div class="pl-body"><div class="pl-name">${esc(n)}</div>
+        <div class="pl-meta">${s.length} workout${s.length > 1 ? "s" : ""} · last ${shortDate(last.date)}</div></div>
+      <div class="pl-val">${last.top} ${settings.unit}${s.length > 1 ? deltaHtml(last.top - s[0].top) : ""}</div>
+      <span class="chev" aria-hidden="true">›</span></button></li>`;
+  }).join("") : `<li class="muted">Log weights during a workout and your lifts will show up here.</li>`;
+}
+
+function openDetail(name) {
+  const s = seriesFor(name), u = settings.unit;
+  $("detailName").textContent = name;
+  const best = Math.max(...s.map((p) => p.top));
+  const last = s[s.length - 1];
+  $("detailStats").innerHTML = `
+    <div class="stat"><div class="k">Best</div><div class="v">${best} <small>${u}</small></div></div>
+    <div class="stat"><div class="k">Latest</div><div class="v">${last.top} <small>${u}</small></div></div>
+    <div class="stat"><div class="k">Change</div><div class="v">${s.length > 1 ? `${last.top - s[0].top >= 0 ? "+" : ""}${roundHalf(last.top - s[0].top)}` : "–"} <small>${u}</small></div></div>`;
+  $("detailTable").innerHTML = s.slice().reverse().map((p) =>
+    `<tr><td>${shortDate(p.date)}</td><td>${p.sets.join(" · ")}</td><td>${p.top}</td></tr>`).join("");
+  show("progressDetail");
+  drawChart(s);
+}
+
+// "nice" axis ticks
+function niceTicks(min, max, count = 4) {
+  if (min === max) { min -= 5; max += 5; }
+  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((st) => st >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 2; v += step) out.push(Math.round(v * 100) / 100);
+  return out;
+}
+
+function drawChart(pts) {
+  const el = $("chart"), tip = $("chartTip");
+  tip.classList.add("hidden");
+  if (pts.length < 2) {
+    el.innerHTML = `<div class="chart-empty">Log this lift in one more workout to see a trend.</div>`;
+    return;
+  }
+  const W = el.clientWidth || 320, H = 230, m = { t: 30, r: 18, b: 26, l: 40 };
+  el.dataset.w = W;
+  const ticks = niceTicks(Math.min(...pts.map((p) => p.top)), Math.max(...pts.map((p) => p.top)));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const t0 = pts[0].date, t1 = pts[pts.length - 1].date;
+  const x = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (W - m.l - m.r);
+  const y = (v) => H - m.b - ((v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const best = Math.max(...pts.map((p) => p.top));
+  const bestIdx = pts.findIndex((p) => p.top === best);
+  const lastIdx = pts.length - 1;
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.top).toFixed(1)}`).join("");
+  const area = `${path}L${x(t1).toFixed(1)},${H - m.b}L${x(t0).toFixed(1)},${H - m.b}Z`;
+  // x labels: first, last, and a middle one if there's room
+  const xl = [0, lastIdx];
+  if (pts.length > 2 && W > 300) xl.splice(1, 0, Math.round(lastIdx / 2));
+  const xLabels = [...new Set(xl)].map((i, k, arr) =>
+    `<text class="axis" x="${x(pts[i].date)}" y="${H - 6}" text-anchor="${k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle"}">${shortDate(pts[i].date)}</text>`).join("");
+  // direct labels only on best and latest
+  const lblIdx = [...new Set([bestIdx, lastIdx])];
+  const labels = lblIdx.map((i) => {
+    const px = x(pts[i].date), py = y(pts[i].top);
+    const anchor = px > W - 40 ? "end" : px < m.l + 30 ? "start" : "middle";
+    // if the line comes down into this point, put the label underneath so it doesn't sit on the line
+    const below = i > 0 && i !== bestIdx && pts[i - 1].top > pts[i].top;
+    return `<text class="lbl" x="${px}" y="${below ? py + 20 : py - 10}" text-anchor="${anchor}">${pts[i].top}${i === bestIdx ? " ★" : ""}</text>`;
+  }).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Top set weight over ${pts.length} workouts, from ${pts[0].top} to ${pts[lastIdx].top} ${settings.unit}. Best ${best}.">
+    ${ticks.map((v) => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${xLabels}
+    <path class="area" d="${area}"/>
+    <path class="line" d="${path}"/>
+    ${pts.map((p) => `<circle class="dot" cx="${x(p.date)}" cy="${y(p.top)}" r="4"/>`).join("")}
+    ${labels}
+    <line id="cross" class="cross hidden" y1="${m.t}" y2="${H - m.b}"/>
+    <circle id="hot" class="hot hidden" r="6"/>
+    <rect id="hit" x="${m.l - 10}" y="0" width="${W - m.l - m.r + 20}" height="${H}" fill="transparent"/>
+  </svg>`;
+
+  // tooltip: nearest workout to the finger/cursor
+  const svg = el.querySelector("svg"), cross = svg.querySelector("#cross"), hot = svg.querySelector("#hot");
+  const pick = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    let bi = 0; pts.forEach((p, i) => { if (Math.abs(x(p.date) - px) < Math.abs(x(pts[bi].date) - px)) bi = i; });
+    const p = pts[bi], cx = x(p.date), cy = y(p.top);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.classList.remove("hidden");
+    hot.setAttribute("cx", cx); hot.setAttribute("cy", cy); hot.classList.remove("hidden");
+    tip.innerHTML = `<div class="tt-date">${new Date(p.date).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</div>
+      <div class="tt-val">${p.top} ${settings.unit}${bi === bestIdx ? " · best" : ""}</div><div class="tt-date">${p.sets.join(" · ")}</div>`;
+    tip.classList.remove("hidden");
+    const left = (cx / W) * r.width + 10; // card has 10px padding
+    const half = tip.offsetWidth / 2, cardW = el.parentElement.clientWidth;
+    tip.style.left = `${Math.min(cardW - half - 4, Math.max(half + 4, left))}px`;
+  };
+  const clear = () => { cross.classList.add("hidden"); hot.classList.add("hidden"); tip.classList.add("hidden"); };
+  svg.addEventListener("pointerdown", pick);
+  svg.addEventListener("pointermove", pick);
+  svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") clear(); });
+}
+// redraw only when the width actually changes (mobile browsers fire resize when the address bar hides)
+window.addEventListener("resize", () => {
+  const el = $("chart");
+  if (currentScreen() === "progressDetail" && +el.dataset.w !== el.clientWidth) drawChart(seriesFor($("detailName").textContent));
+});
 $("clearHistory").addEventListener("click", () => { if (confirm("Delete all workout history?")) { store.del("history"); renderHistory(); } });
 
 // ---------- boot ----------
