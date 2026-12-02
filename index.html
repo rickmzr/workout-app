@@ -61,6 +61,7 @@
       <div id="activeCard" class="card active-card">
         <div class="muted small-caps" id="activeGroup"></div>
         <h2 id="activeName"></h2>
+        <button id="formBtn" class="form-btn">▶ How to do it</button>
         <p id="activeCue" class="cue"></p>
         <div class="target">Target: <span id="activeReps"></span></div>
 
@@ -170,8 +171,26 @@
     </section>
   </main>
 
+  <!-- FORM DEMO SHEET -->
+  <div id="formSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <div id="formGroup" class="muted small-caps"></div>
+          <h2 id="formTitle"></h2>
+        </div>
+        <button id="formClose" class="ghost small" aria-label="Close">✕</button>
+      </div>
+      <div id="formAnim" class="form-anim"></div>
+      <p id="formCue" class="form-cue"></p>
+      <p id="formTarget" class="muted"></p>
+      <a id="formVideo" class="video-link" target="_blank" rel="noopener">Watch a video ↗</a>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="exercises.js"></script>
+  <script src="animations.js"></script>
   <script src="app.js"></script>
   <script src="drive-sync.js"></script>
 </body>

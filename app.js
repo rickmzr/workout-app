@@ -144,7 +144,7 @@ function renderPlan() {
     <li>
       <div class="ex-num">${i + 1}</div>
       <div class="ex-body">
-        <div class="ex-name">${it.ex.name}</div>
+        <button class="ex-name" data-demo="${i}">${it.ex.name} <span class="demo-ico" aria-hidden="true">▶</span></button>
         <div class="ex-meta">${it.sets} × ${it.ex.reps} · rest ${it.rest}s · ${groupLabel(it.ex.group)}${lastBadge(it.ex.name)}</div>
       </div>
       <button class="swap" data-swap="${i}" aria-label="Swap ${it.ex.name}">Swap</button>
@@ -152,6 +152,8 @@ function renderPlan() {
 }
 
 $("exerciseList").addEventListener("click", (e) => {
+  const demo = e.target.closest("[data-demo]");
+  if (demo) { openForm(plan.items[+demo.dataset.demo].ex); return; }
   const b = e.target.closest("[data-swap]"); if (!b) return;
   const i = +b.dataset.swap;
   const cur = plan.items[i].ex;
@@ -349,6 +351,30 @@ $("setDots").addEventListener("click", (e) => {
   }
   saveSession(); renderActive();
 });
+// ---------- form demo sheet ----------
+let stopDemo = () => {};
+let formReturnFocus = null;
+function openForm(ex) {
+  formReturnFocus = document.activeElement;
+  $("formGroup").textContent = groupLabel(ex.group);
+  $("formTitle").textContent = ex.name;
+  $("formCue").textContent = ex.cue;
+  $("formTarget").textContent = isTimed(ex.reps) ? `Target: ${ex.reps} hold` : `Target: ${ex.reps} reps`;
+  $("formVideo").href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + " proper form")}`;
+  $("formSheet").classList.remove("hidden");
+  stopDemo(); stopDemo = playDemo($("formAnim"), ex.name);
+  $("formClose").focus();
+}
+function closeForm() {
+  stopDemo(); stopDemo = () => {};
+  $("formSheet").classList.add("hidden");
+  formReturnFocus?.focus?.();
+}
+$("formBtn").addEventListener("click", () => openForm(session.plan.items[session.idx].ex));
+$("formClose").addEventListener("click", closeForm);
+$("formSheet").addEventListener("click", (e) => { if (e.target.id === "formSheet") closeForm(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("formSheet").classList.contains("hidden")) closeForm(); });
+
 $("prevBtn").addEventListener("click", () => { session.idx = Math.max(0, session.idx - 1); saveSession(); renderActive(); });
 $("nextBtn").addEventListener("click", () => { session.idx = Math.min(session.plan.items.length - 1, session.idx + 1); saveSession(); renderActive(); });
 $("restSkip").addEventListener("click", () => { session.restEndsAt = null; saveSession(); tick(); });

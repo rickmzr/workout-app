@@ -6,6 +6,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - **Body parts:** full body, chest, back, shoulders, arms, legs, glutes, core (pick one or more)
 - **Equipment:** full gym, dumbbells only, or bodyweight
 - Swap any exercise, or shuffle the whole plan
+- An animated form demo for every exercise (tap the name or **How to do it**), plus a link to video demos
 - A workout mode with set tracking, plus a rest timer that vibrates and beeps when rest is over
 - Keeps the screen on during a workout and picks up where you left off if the app closes
 - Log weight (lb or kg) and reps for each set. Next time it fills in what you did last and shows your last session
@@ -52,4 +53,4 @@ Notes:
 - Syncing merges workouts from every phone. **Clear history** also clears the Drive copy, and **Restore** brings workouts back everywhere.
 
 ## Customize
-To add or change exercises, edit `exercises.js`. After you change any file, bump `CACHE` in `sw.js` (e.g. `gym-picker-v2`) so installed copies pick up the update.
+To add or change exercises, edit `exercises.js`. Each exercise's form demo lives in `animations.js` under the same name (the file's header explains how poses work). After you change any file, bump `CACHE` in `sw.js` (e.g. `gym-picker-v2`) so installed copies pick up the update.
