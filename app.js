@@ -18,6 +18,7 @@ const EQUIP = [
   { id: "dumbbell", label: "Dumbbells", allows: ["dumbbell", "body"] },
   { id: "body", label: "Bodyweight", allows: ["body"] },
 ];
+const MAX_HISTORY = 2000;   // workouts kept on the phone
 const WORK_SEC = 45;          // rough time to perform one set
 const TRANSITION_SEC = 60;    // setting up between exercises
 
@@ -366,7 +367,7 @@ function finishSession() {
     .filter((e) => e.sets.length > 0);
   const hist = store.get("history", []);
   hist.unshift({ date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises });
-  store.set("history", hist.slice(0, 100));
+  store.set("history", hist.slice(0, MAX_HISTORY));
   store.del("session"); session = null;
   $("doneStats").textContent = `${mins} min · ${sets} sets · ${exercises.length} exercises`;
   show("done");
@@ -396,13 +397,14 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // ---------- history ----------
 function renderHistory() {
+  renderBackupStatus();
   const hist = store.get("history", []);
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
     <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets</div>
     ${histExercises(h).map((e) => hasData(e)
-      ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${e.name}</span><span>${fmtSets(e)}</span></button>`
-      : `<div class="hist-ex"><span>${e.name}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
+      ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${esc(e.name)}</span><span>${fmtSets(e)}</span></button>`
+      : `<div class="hist-ex"><span>${esc(e.name)}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
     : `<li class="muted">No workouts yet. Go lift something!</li>`;
 }
 // side screens (history / progress) return to whatever main screen you came from
@@ -616,7 +618,85 @@ window.addEventListener("resize", () => {
   const el = $("chart");
   if (currentScreen() === "progressDetail" && +el.dataset.w !== el.clientWidth) openDetail($("detailName").textContent, detailMetric);
 });
-$("clearHistory").addEventListener("click", () => { if (confirm("Delete all workout history?")) { store.del("history"); renderHistory(); } });
+$("clearHistory").addEventListener("click", () => {
+  if (confirm("Delete all workout history from this phone? Save a backup first if you might want it back.")) { store.del("history"); renderHistory(); }
+});
+
+// ---------- backup & restore ----------
+// A backup is a JSON file with your whole history. Restoring merges it in (never deletes anything).
+function backupFile() {
+  const data = { app: "gym-picker", version: 1, exportedAt: new Date().toISOString(),
+    unit: settings.unit, history: store.get("history", []) };
+  const day = new Date().toISOString().slice(0, 10);
+  return new File([JSON.stringify(data, null, 1)], `gym-picker-backup-${day}.json`, { type: "application/json" });
+}
+function markBackedUp() { store.set("lastBackup", { date: Date.now(), count: store.get("history", []).length }); renderBackupStatus(); }
+
+function renderBackupStatus() {
+  const n = store.get("history", []).length, last = store.get("lastBackup", null);
+  const el = $("backupStatus");
+  if (!last) {
+    el.innerHTML = n ? `<span class="warn">Not backed up yet.</span> ${n} workout${n > 1 ? "s" : ""} are only on this phone.` : "Nothing to back up yet.";
+  } else {
+    const days = Math.floor((Date.now() - last.date) / 86400000);
+    const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+    const newer = n - last.count;
+    el.innerHTML = `Last backup ${when}.` + (newer > 0 ? ` <span class="warn">${newer} new workout${newer > 1 ? "s" : ""} since then.</span>` : "");
+  }
+  $("backupSave").disabled = $("backupShare").disabled = n === 0;
+  const probe = new File(["{}"], "x.json", { type: "application/json" });
+  $("backupShare").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [probe] })));
+}
+
+$("backupSave").addEventListener("click", () => {
+  const file = backupFile(), url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement("a"), { href: url, download: file.name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  markBackedUp();
+});
+$("backupShare").addEventListener("click", async () => {
+  const file = backupFile();
+  try { await navigator.share({ files: [file], title: "Gym Picker backup" }); markBackedUp(); }
+  catch (err) { if (err.name !== "AbortError") alert("Couldn't share the file. Try \"Save backup\" instead."); }
+});
+
+$("backupRestore").addEventListener("click", () => $("restoreFile").click());
+$("restoreFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  let incoming;
+  try {
+    const data = JSON.parse(await f.text());
+    incoming = cleanHistory(Array.isArray(data) ? data : data.history);
+  } catch { incoming = null; }
+  if (!incoming || !incoming.length) { alert("That file doesn't look like a Gym Picker backup."); return; }
+  const current = store.get("history", []);
+  const have = new Set(current.map((h) => h.date));
+  const fresh = incoming.filter((h) => !have.has(h.date));
+  if (!fresh.length) { alert(incoming.length > 1 ? `All ${incoming.length} workouts in that backup are already on this phone.` : "That workout is already on this phone."); return; }
+  if (!confirm(`Backup has ${incoming.length} workout${incoming.length > 1 ? "s" : ""}, ${fresh.length} of them new. Add the ${fresh.length} new workout${fresh.length > 1 ? "s" : ""} to this phone?`)) return;
+  const merged = [...current, ...fresh].sort((a, b) => b.date - a.date).slice(0, MAX_HISTORY);
+  store.set("history", merged);
+  renderHistory();
+  alert(`Restored ${fresh.length} workout${fresh.length > 1 ? "s" : ""}.`);
+});
+
+// keep only well-formed entries from a backup file (it could be edited or from anywhere)
+function cleanHistory(list) {
+  if (!Array.isArray(list)) return null;
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+  const nums = (a) => (Array.isArray(a) ? a.slice(0, 50).map(num) : []);
+  return list.filter((h) => h && typeof h.date === "number" && Array.isArray(h.exercises)).map((h) => ({
+    date: h.date,
+    mins: num(h.mins) ?? 0,
+    sets: num(h.sets) ?? 0,
+    groups: Array.isArray(h.groups) ? h.groups.filter((g) => GROUPS.some((x) => x.id === g)) : [],
+    exercises: h.exercises.slice(0, 50).map((e) => (typeof e === "string" ? { name: e, sets: [], unit: "lb" } : e))
+      .filter((e) => e && typeof e.name === "string")
+      .map((e) => ({ name: e.name.slice(0, 80), sets: nums(e.sets), reps: nums(e.reps), unit: e.unit === "kg" ? "kg" : "lb" })),
+  }));
+}
 
 // ---------- boot ----------
 renderSetup();

@@ -12,6 +12,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Workout history is stored on your phone, with the weights for every set
 - A progress chart for each lift: top weight or estimated 1-rep max, plus best set or total reps for bodyweight moves
 - Works offline once installed
+- Back up your history to a file (or share it to Google Drive or email) and restore it on any phone
 
 ## Install on Android
 1. Open the GitHub Pages link (https://rickmzr.github.io/workout-app/) in **Chrome**.
@@ -23,6 +24,9 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 python3 -m http.server 8000
 ```
 Then open http://localhost:8000.
+
+## Backups
+Your workouts are stored only in the app on your phone, so uninstalling the app or clearing Chrome's site data erases them. Use **History → Save backup** now and then. To move to a new phone, install the app there and use **History → Restore** with your backup file. Restoring only adds workouts that aren't already on the phone; it never deletes anything.
 
 ## Customize
 To add or change exercises, edit `exercises.js`. After you change any file, bump `CACHE` in `sw.js` (e.g. `gym-picker-v2`) so installed copies pick up the update.

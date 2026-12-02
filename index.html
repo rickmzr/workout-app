@@ -124,6 +124,16 @@
         <button id="historyBack" class="ghost small">‹ Back</button>
         <h2>History</h2>
       </div>
+      <div class="card backup">
+        <h3>Backup</h3>
+        <p id="backupStatus" class="muted"></p>
+        <div class="row">
+          <button id="backupSave" class="primary">Save backup</button>
+          <button id="backupRestore" class="secondary">Restore</button>
+        </div>
+        <button id="backupShare" class="secondary share hidden">Share to Drive, email…</button>
+        <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      </div>
       <ul id="historyList" class="history-list"></ul>
       <button id="clearHistory" class="ghost danger small">Clear history</button>
     </section>
