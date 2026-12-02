@@ -9,7 +9,9 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - An animated form demo for every exercise (tap the name or **How to do it**), plus a link to video demos
 - A workout mode with set tracking, plus a rest timer that vibrates and beeps when rest is over
 - Keeps the screen on during a workout and picks up where you left off if the app closes
-- Log weight (lb or kg) and reps for each set. Next time it fills in what you did last and shows your last session
+- Log weight (lb or kg) and reps for each set
+- Suggests your next weight: go up once you hit the top of the rep range on every set; drop about 10% after missing the bottom twice in a row
+- Rest timer beeps and vibrates; with notifications allowed, it also alerts you when the screen is off or you're in another app
 - Workout history is stored on your phone, with the weights for every set
 - A progress chart for each lift: top weight or estimated 1-rep max, plus best set or total reps for bodyweight moves
 - Works offline once installed

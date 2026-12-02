@@ -251,3 +251,15 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* ---------- appearance ---------- */
 .appearance { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--surface-2); }
 .appearance h2 { font-size: 15px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+
+/* ---------- next-weight suggestion ---------- */
+.suggest { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: var(--surface-2); font-size: 14px; line-height: 1.4; }
+.suggest strong { font-weight: 700; }
+.suggest .sg-ico { font-weight: 800; font-size: 16px; line-height: 1.2; }
+.suggest.up { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.suggest.up .sg-ico { color: var(--accent); }
+.suggest.down { background: color-mix(in srgb, var(--warm) 16%, var(--surface)); }
+.suggest.down .sg-ico { color: var(--warm); }
+.suggest.same .sg-ico { color: var(--muted); }
+.notify-btn { width: 100%; margin-top: 10px; color: var(--text); background: var(--surface-2); }

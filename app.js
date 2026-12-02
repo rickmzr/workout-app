@@ -146,6 +146,9 @@ function estMinutes(p) {
 }
 
 function lastBadge(name) {
+  const ex = EXERCISES.find((e) => e.name === name);
+  const sug = ex && suggestFor(ex, settings.unit);
+  if (sug?.w != null && sug.kind !== "same") return ` · <span class="ex-last">next ${sug.w} ${settings.unit} ${sug.kind === "up" ? "↑" : "↓"}</span>`;
   const l = lastLog(name); if (!l) return "";
   const ws = l.sets.filter((w) => w != null);
   if (ws.length) {
@@ -220,18 +223,84 @@ function lastLog(name) {
   return null;
 }
 
+// ---------- next-weight suggestions (double progression) ----------
+// Stay at a weight until you hit the top of the rep range on every working set, then go up.
+// Miss the bottom of the range two sessions in a row at the same weight: drop ~10% and build back.
+function exerciseLogs(name) {
+  const out = [];
+  for (const h of store.get("history", [])) {
+    const e = histExercises(h).find((x) => x.name === name && hasData(x));
+    if (e) out.push({ ...e, date: h.date });
+  }
+  return out;
+}
+function repRange(target) {
+  if (isTimed(target)) return null;
+  const m = String(target).match(/(\d+)\s*-\s*(\d+)/);
+  if (m) return [+m[1], +m[2]];
+  const n = firstNum(target);
+  return n ? [n, n] : null;
+}
+function incrementFor(ex, unit) {
+  const bigLower = ex.equip === "gym" && ex.type === "compound" && (ex.group === "legs" || ex.group === "glutes");
+  return unit === "kg" ? (bigLower ? 5 : 2.5) : (bigLower ? 10 : 5);
+}
+const roundTo = (n, step) => Math.round(n / step) * step;
+// working sets of one logged session, converted to `unit`
+function workingSets(log, unit) {
+  const reps = log.reps || [];
+  // a weight logged in the other unit is converted and snapped to a real plate step (2.5 kg / 5 lb)
+  const conv = (w) => (log.unit === unit ? w : roundTo(convert(w, log.unit, unit), unit === "kg" ? 2.5 : 5));
+  const sets = log.sets.map((w, i) => ({ w: w == null ? null : conv(w), r: reps[i] ?? null }));
+  const ws = sets.filter((s) => s.w != null);
+  if (!ws.length) return { top: null, reps: sets.map((s) => s.r).filter((r) => r != null) };
+  const top = Math.max(...ws.map((s) => s.w));
+  return { top, reps: ws.filter((s) => s.w === top).map((s) => s.r).filter((r) => r != null) };
+}
+function suggestFor(ex, unit) {
+  const logs = exerciseLogs(ex.name);
+  if (!logs.length || isTimed(ex.reps)) return null;
+  const range = repRange(ex.reps);
+  const cur = workingSets(logs[0], unit);
+  // bodyweight: beat your best set
+  if (cur.top == null) {
+    if (!cur.reps.length) return null;
+    const best = Math.max(...cur.reps);
+    return { w: null, reps: best + 1, kind: "up", text: `Beat your best set: aim for <strong>${best + 1}+ reps</strong> (last best ${best}).` };
+  }
+  const top = cur.top;
+  if (!range || !cur.reps.length) return { w: top, reps: null, kind: "same", text: `Start at <strong>${top} ${unit}</strong>, same as last time. Log your reps to get suggestions.` };
+  const [lo, hi] = range;
+  if (cur.reps.every((r) => r >= hi)) {
+    const w = top + incrementFor(ex, unit);
+    return { w, reps: lo, kind: "up", text: `Go up to <strong>${w} ${unit}</strong>. You hit ${hi}+ reps on every set last time.` };
+  }
+  if (cur.reps.some((r) => r < lo)) {
+    const prev = logs[1] ? workingSets(logs[1], unit) : null;
+    if (prev && prev.top === top && prev.reps.some((r) => r < lo)) {
+      const w = Math.max(0, roundTo(top * 0.9, unit === "kg" ? 2.5 : 5));
+      return { w, reps: hi, kind: "down", text: `Drop to <strong>${w} ${unit}</strong> and build back up. You missed ${lo} reps at ${top} two sessions in a row.` };
+    }
+    return { w: top, reps: lo, kind: "same", text: `Stay at <strong>${top} ${unit}</strong> and aim for ${lo}+ reps on every set.` };
+  }
+  const aim = Math.min(hi, Math.min(...cur.reps) + 1);
+  return { w: top, reps: aim, kind: "same", text: `Stay at <strong>${top} ${unit}</strong> and add a rep: aim for ${aim}+ on every set.` };
+}
+
 // ---------- active workout ----------
 function startSession() {
   session = { plan, idx: 0, setsDone: plan.items.map(() => 0), startedAt: Date.now(), restEndsAt: null };
   ensureWeights();
   saveSession(); enterActive();
 }
-function saveSession() { store.set("session", session); }
+function saveSession() { store.set("session", session); scheduleRestAlert(); }
 // fills in weight fields (also upgrades a session saved by the older version of the app)
 function ensureWeights() {
   session.unit ??= settings.unit;
   session.weights ??= session.plan.items.map(() => []);
   session.curWeight ??= session.plan.items.map((it) => {
+    const sug = suggestFor(it.ex, session.unit);
+    if (sug?.w != null) return sug.w;
     const last = lastLog(it.ex.name);
     const w = last ? [...last.sets].reverse().find((x) => x != null) : null;
     return w ?? "";
@@ -239,6 +308,8 @@ function ensureWeights() {
   session.reps ??= session.plan.items.map(() => []);
   session.curReps ??= session.plan.items.map((it) => {
     if (isTimed(it.ex.reps)) return "";
+    const sug = suggestFor(it.ex, session.unit);
+    if (sug?.reps != null) return sug.reps;
     const last = lastLog(it.ex.name);
     const r = last?.reps ? [...last.reps].reverse().find((x) => x != null) : null;
     return r ?? firstNum(it.ex.reps) ?? "";
@@ -246,7 +317,7 @@ function ensureWeights() {
 }
 
 function enterActive() {
-  show("active"); renderActive(); requestWakeLock();
+  show("active"); renderActive(); requestWakeLock(); scheduleRestAlert(); renderNotifyOffer();
   clearInterval(ticker); ticker = setInterval(tick, 250);
 }
 
@@ -282,6 +353,9 @@ function renderActive() {
   $("lastTime").innerHTML = last
     ? `Last time (${new Date(last.date).toLocaleDateString([], { month: "short", day: "numeric" })}): <strong>${fmtSets(last)}</strong>`
     : (it.ex.equip === "body" ? "Leave blank for bodyweight, or enter added weight." : "");
+  const sug = suggestFor(it.ex, session.unit);
+  $("suggestion").className = `suggest ${sug ? sug.kind : "hidden"}`;
+  $("suggestion").innerHTML = sug ? `<span class="sg-ico" aria-hidden="true">${{ up: "↑", same: "→", down: "↓" }[sug.kind]}</span><span>${sug.text}</span>` : "";
   const exDone = setsDone[idx] >= it.sets;
   const allDone = doneSets >= totalSets;
   $("doneSetBtn").textContent = allDone ? "Finish workout" : exDone ? "Next exercise ›" : `Done set ${setsDone[idx] + 1}`;
@@ -296,7 +370,12 @@ function tick() {
   const panel = $("restPanel");
   if (session.restEndsAt) {
     const left = (session.restEndsAt - Date.now()) / 1000;
-    if (left <= 0) { session.restEndsAt = null; saveSession(); panel.classList.add("hidden"); alertRestOver(); return; }
+    if (left <= 0) {
+      const alreadyNotified = session.restNotified;
+      session.restEndsAt = null; session.restNotified = false; saveSession(); panel.classList.add("hidden");
+      if (!alreadyNotified) alertRestOver();
+      return;
+    }
     panel.classList.remove("hidden");
     panel.classList.toggle("ending", left <= 10);
     $("restTime").textContent = fmt(Math.ceil(left));
@@ -321,7 +400,7 @@ $("doneSetBtn").addEventListener("click", () => {
     session.reps[idx][setsDone[idx]] = isTimed(it.ex.reps) ? null : parseR(session.curReps[idx]);
     setsDone[idx]++;
     const anyLeft = nextIncomplete() !== -1 || setsDone[idx] < it.sets;
-    if (anyLeft) session.restEndsAt = Date.now() + it.rest * 1000;
+    if (anyLeft) { session.restEndsAt = Date.now() + it.rest * 1000; session.restNotified = false; }
     if (setsDone[idx] >= it.sets) { const n = nextIncomplete(); if (n !== -1) session.idx = n; }
   } else {
     const n = nextIncomplete();
@@ -403,7 +482,7 @@ $("restMinus").addEventListener("click", () => { if (session.restEndsAt) session
 $("endBtn").addEventListener("click", () => { if (confirm("End this workout? Progress so far will be saved to history.")) finishSession(); });
 
 function finishSession() {
-  clearInterval(ticker); releaseWakeLock();
+  clearInterval(ticker); releaseWakeLock(); clearTimeout(restTimer); closeRestNotifications();
   const { plan: p, setsDone, startedAt } = session;
   const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   const sets = setsDone.reduce((s, x) => s + x, 0);
@@ -445,10 +524,52 @@ function alertRestOver() {
   });
 }
 
+// ---------- rest alert when the screen is off / app is in the background ----------
+// Timers keep running for a few minutes after the screen locks, which covers a rest period.
+// When rest ends and the app isn't on screen, show a notification (vibrates even when locked).
+let restTimer = null;
+const canNotify = () => "Notification" in window && "serviceWorker" in navigator;
+function scheduleRestAlert() {
+  clearTimeout(restTimer);
+  if (!session?.restEndsAt || session.restNotified) return;
+  restTimer = setTimeout(onRestTimer, Math.max(0, session.restEndsAt - Date.now()));
+}
+function onRestTimer() {
+  if (!session?.restEndsAt) return;
+  if (document.visibilityState === "hidden" && canNotify() && Notification.permission === "granted") {
+    session.restNotified = true; store.set("session", session);
+    navigator.vibrate?.([300, 120, 300]);
+    const { plan: p, idx, setsDone } = session, it = p.items[idx];
+    const next = setsDone[idx] < it.sets ? `${it.ex.name}: set ${setsDone[idx] + 1} of ${it.sets}` : it.ex.name;
+    const w = parseW(session.curWeight[idx]), r = parseR(session.curReps[idx]);
+    const load = w != null ? ` · ${w} ${session.unit}${r != null ? ` × ${r}` : ""}` : r != null ? ` · ${r} reps` : "";
+    navigator.serviceWorker.ready.then((reg) => reg.showNotification("Rest over. Time to lift! 💪", {
+      body: next + load, tag: "rest", renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+      vibrate: [300, 120, 300, 120, 300], data: { url: "./" },
+    })).catch(() => {});
+  } else tick();
+}
+function closeRestNotifications() {
+  if (!canNotify()) return;
+  navigator.serviceWorker.getRegistration?.().then((reg) => reg?.getNotifications({ tag: "rest" }))
+    .then((ns) => ns?.forEach((n) => n.close())).catch(() => {});
+}
+function renderNotifyOffer() {
+  const show = canNotify() && Notification.permission === "default" && !settings.notifyAsked;
+  $("notifyBtn").classList.toggle("hidden", !show);
+}
+$("notifyBtn").addEventListener("click", async () => {
+  settings.notifyAsked = true; store.set("settings", settings);
+  try { await Notification.requestPermission(); } catch {}
+  renderNotifyOffer();
+});
+
 // ---------- keep screen awake during a workout ----------
 async function requestWakeLock() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {} }
 function releaseWakeLock() { try { wakeLock?.release(); } catch {} wakeLock = null; }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && session) { requestWakeLock(); tick(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { closeRestNotifications(); if (session) { requestWakeLock(); tick(); } }
+});
 
 // ---------- history ----------
 function renderHistory() {
