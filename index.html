@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111418">
+  <meta name="description" content="Pick your time and muscle group, get a workout.">
+  <title>Gym Picker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Gym Picker</h1>
+    <button id="historyBtn" class="ghost small" aria-label="Workout history">History</button>
+  </header>
+
+  <main>
+    <!-- SETUP -->
+    <section id="setup" class="screen">
+      <h2>How long do you have?</h2>
+      <div class="chips" id="timeChips" role="radiogroup" aria-label="Workout length"></div>
+
+      <h2>What are you training?</h2>
+      <p class="hint">Pick one or more.</p>
+      <div class="chips grid" id="groupChips" aria-label="Body parts"></div>
+
+      <h2>Equipment</h2>
+      <div class="segmented" id="equipChips" role="radiogroup" aria-label="Equipment"></div>
+
+      <button id="buildBtn" class="primary big" disabled>Build my workout</button>
+    </section>
+
+    <!-- PLAN -->
+    <section id="plan" class="screen hidden">
+      <div class="plan-head">
+        <button id="backToSetup" class="ghost small">‹ Change</button>
+        <div id="planSummary" class="summary"></div>
+      </div>
+      <div id="warmup" class="card warm"></div>
+      <ol id="exerciseList" class="exercise-list"></ol>
+      <div class="row">
+        <button id="shuffleBtn" class="secondary">Shuffle</button>
+        <button id="startBtn" class="primary">Start workout</button>
+      </div>
+    </section>
+
+    <!-- ACTIVE -->
+    <section id="active" class="screen hidden">
+      <div class="active-top">
+        <span id="progressText"></span>
+        <span id="elapsed" class="mono">0:00</span>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+
+      <div id="activeCard" class="card active-card">
+        <div class="muted small-caps" id="activeGroup"></div>
+        <h2 id="activeName"></h2>
+        <p id="activeCue" class="cue"></p>
+        <div class="target"><span id="activeReps"></span> reps</div>
+        <div id="setDots" class="set-dots"></div>
+      </div>
+
+      <div id="restPanel" class="rest hidden">
+        <div class="muted small-caps">Rest</div>
+        <div id="restTime" class="rest-time mono">1:00</div>
+        <div class="row">
+          <button id="restMinus" class="secondary">−15s</button>
+          <button id="restSkip" class="primary">Skip rest</button>
+          <button id="restPlus" class="secondary">+15s</button>
+        </div>
+      </div>
+
+      <button id="doneSetBtn" class="primary big">Done set</button>
+      <div class="row">
+        <button id="prevBtn" class="secondary">‹ Prev</button>
+        <button id="nextBtn" class="secondary">Next ›</button>
+      </div>
+      <button id="endBtn" class="ghost danger">End workout</button>
+    </section>
+
+    <!-- DONE -->
+    <section id="done" class="screen hidden">
+      <div class="card center">
+        <div class="big-emoji" aria-hidden="true">💪</div>
+        <h2>Workout complete</h2>
+        <p id="doneStats"></p>
+      </div>
+      <button id="againBtn" class="primary big">New workout</button>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="history" class="screen hidden">
+      <div class="plan-head">
+        <button id="historyBack" class="ghost small">‹ Back</button>
+        <h2>History</h2>
+      </div>
+      <ul id="historyList" class="history-list"></ul>
+      <button id="clearHistory" class="ghost danger small">Clear history</button>
+    </section>
+  </main>
+
+  <script src="exercises.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
