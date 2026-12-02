@@ -8,7 +8,8 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Swap any exercise, or shuffle the whole plan
 - A workout mode with set tracking, plus a rest timer that vibrates and beeps when rest is over
 - Keeps the screen on during a workout and picks up where you left off if the app closes
-- Workout history is stored on your phone
+- Log the weight for each set (lb or kg). Next time it fills in your last weight and shows what you lifted
+- Workout history is stored on your phone, with the weights for every set
 - Works offline once installed
 
 ## Install on Android

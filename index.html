@@ -60,7 +60,19 @@
         <h2 id="activeName"></h2>
         <p id="activeCue" class="cue"></p>
         <div class="target"><span id="activeReps"></span> reps</div>
+
+        <div class="weight-row">
+          <button id="wMinus" class="secondary step" aria-label="Decrease weight">−5</button>
+          <div class="weight-field">
+            <input id="weightInput" type="number" inputmode="decimal" step="any" min="0" placeholder="0" aria-label="Weight for this set">
+            <button id="unitBtn" class="unit" aria-label="Switch units">lb</button>
+          </div>
+          <button id="wPlus" class="secondary step" aria-label="Increase weight">+5</button>
+        </div>
+        <div id="lastTime" class="last-time"></div>
+
         <div id="setDots" class="set-dots"></div>
+        <p class="hint tiny">Tap a finished set to change its weight.</p>
       </div>
 
       <div id="restPanel" class="rest hidden">

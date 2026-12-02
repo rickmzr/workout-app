@@ -30,8 +30,9 @@ const store = {
 
 // ---------- state ----------
 const settings = store.get("settings", { time: 30, groups: [], equip: "gym" });
+settings.unit ??= "lb";
 let plan = null;      // { time, groups, equip, warmup:[], items:[{ex, sets, rest}] }
-let session = null;   // { plan, idx, setsDone:[], startedAt, restEndsAt }
+let session = null;   // { plan, idx, setsDone:[], weights:[[...]], curWeight:[], unit, startedAt, restEndsAt }
 let ticker = null;
 let wakeLock = null;
 
@@ -123,6 +124,12 @@ function estMinutes(p) {
   return Math.round(warmupMinutes(p.time) + p.items.reduce((s, it) => s + itemSeconds(it), 0) / 60);
 }
 
+function lastBadge(name) {
+  const l = lastLog(name); if (!l) return "";
+  const top = Math.max(...l.sets.filter((w) => w != null));
+  return ` · <span class="ex-last">last ${top} ${l.unit}</span>`;
+}
+
 function renderPlan() {
   const names = settings.groups.includes("full") ? "Full body" : plan.groups.map(groupLabel).join(" + ");
   $("planSummary").innerHTML = `<strong>${names}</strong> · ~${estMinutes(plan)} min · ${plan.items.length} exercises`;
@@ -132,7 +139,7 @@ function renderPlan() {
       <div class="ex-num">${i + 1}</div>
       <div class="ex-body">
         <div class="ex-name">${it.ex.name}</div>
-        <div class="ex-meta">${it.sets} × ${it.ex.reps} · rest ${it.rest}s · ${groupLabel(it.ex.group)}</div>
+        <div class="ex-meta">${it.sets} × ${it.ex.reps} · rest ${it.rest}s · ${groupLabel(it.ex.group)}${lastBadge(it.ex.name)}</div>
       </div>
       <button class="swap" data-swap="${i}" aria-label="Swap ${it.ex.name}">Swap</button>
     </li>`).join("");
@@ -153,12 +160,41 @@ $("buildBtn").addEventListener("click", () => { buildPlan(); renderPlan(); show(
 $("shuffleBtn").addEventListener("click", () => { buildPlan(); renderPlan(); });
 $("backToSetup").addEventListener("click", () => show("setup"));
 
+// ---------- weights ----------
+const parseW = (v) => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
+const stepFor = (unit) => (unit === "kg" ? 2.5 : 5);
+const histExercises = (h) => h.exercises.map((e) => (typeof e === "string" ? { name: e, sets: [], unit: "lb" } : e));
+const fmtSets = (e) => {
+  const ws = e.sets.filter((w) => w != null);
+  if (!ws.length) return e.sets.length ? `${e.sets.length} sets` : "";
+  return `${e.sets.map((w) => (w == null ? "BW" : w)).join(" · ")} ${e.unit}`;
+};
+// most recent logged weights for an exercise, from history
+function lastLog(name) {
+  for (const h of store.get("history", [])) {
+    const e = histExercises(h).find((x) => x.name === name && x.sets.some((w) => w != null));
+    if (e) return { ...e, date: h.date };
+  }
+  return null;
+}
+
 // ---------- active workout ----------
 function startSession() {
   session = { plan, idx: 0, setsDone: plan.items.map(() => 0), startedAt: Date.now(), restEndsAt: null };
+  ensureWeights();
   saveSession(); enterActive();
 }
 function saveSession() { store.set("session", session); }
+// fills in weight fields (also upgrades a session saved by the older version of the app)
+function ensureWeights() {
+  session.unit ??= settings.unit;
+  session.weights ??= session.plan.items.map(() => []);
+  session.curWeight ??= session.plan.items.map((it) => {
+    const last = lastLog(it.ex.name);
+    const w = last ? [...last.sets].reverse().find((x) => x != null) : null;
+    return w ?? "";
+  });
+}
 
 function enterActive() {
   show("active"); renderActive(); requestWakeLock();
@@ -176,8 +212,23 @@ function renderActive() {
   $("activeName").textContent = it.ex.name;
   $("activeCue").textContent = it.ex.cue;
   $("activeReps").textContent = it.ex.reps;
-  $("setDots").innerHTML = Array.from({ length: it.sets }, (_, i) =>
-    `<span class="${i < setsDone[idx] ? "done" : i === setsDone[idx] ? "current" : ""}">${i + 1}</span>`).join("");
+  const ws = session.weights[idx];
+  $("setDots").innerHTML = Array.from({ length: it.sets }, (_, i) => {
+    const done = i < setsDone[idx];
+    const label = done ? (ws[i] == null ? "BW" : ws[i]) : "";
+    return `<button class="set-dot" data-set="${i}" ${done ? "" : "disabled"} aria-label="Set ${i + 1}${done ? `, ${label}` : ""}">
+      <span class="${done ? "done" : i === setsDone[idx] ? "current" : ""}">${i + 1}</span><small>${label}</small></button>`;
+  }).join("");
+  const input = $("weightInput");
+  if (document.activeElement !== input) input.value = session.curWeight[idx];
+  input.placeholder = it.ex.equip === "body" ? "BW" : "0";
+  $("unitBtn").textContent = session.unit;
+  const st = stepFor(session.unit);
+  $("wMinus").textContent = `−${st}`; $("wPlus").textContent = `+${st}`;
+  const last = lastLog(it.ex.name);
+  $("lastTime").innerHTML = last
+    ? `Last time (${new Date(last.date).toLocaleDateString([], { month: "short", day: "numeric" })}): <strong>${fmtSets(last)}</strong>`
+    : (it.ex.equip === "body" ? "Leave blank for bodyweight, or enter added weight." : "");
   const exDone = setsDone[idx] >= it.sets;
   const allDone = doneSets >= totalSets;
   $("doneSetBtn").textContent = allDone ? "Finish workout" : exDone ? "Next exercise ›" : `Done set ${setsDone[idx] + 1}`;
@@ -213,6 +264,7 @@ $("doneSetBtn").addEventListener("click", () => {
   const { plan: p, idx, setsDone } = session;
   const it = p.items[idx];
   if (setsDone[idx] < it.sets) {
+    session.weights[idx][setsDone[idx]] = parseW(session.curWeight[idx]);
     setsDone[idx]++;
     const anyLeft = nextIncomplete() !== -1 || setsDone[idx] < it.sets;
     if (anyLeft) session.restEndsAt = Date.now() + it.rest * 1000;
@@ -223,6 +275,28 @@ $("doneSetBtn").addEventListener("click", () => {
     session.idx = n;
   }
   if (nextIncomplete() === -1 && setsDone[session.idx] >= p.items[session.idx].sets) { saveSession(); return finishSession(); }
+  saveSession(); renderActive();
+});
+$("weightInput").addEventListener("input", (e) => { session.curWeight[session.idx] = e.target.value; saveSession(); });
+$("weightInput").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+function bump(dir) {
+  const st = stepFor(session.unit);
+  const cur = parseW(session.curWeight[session.idx]) ?? 0;
+  session.curWeight[session.idx] = Math.max(0, Math.round((cur + dir * st) * 100) / 100);
+  saveSession(); renderActive();
+}
+$("wMinus").addEventListener("click", () => bump(-1));
+$("wPlus").addEventListener("click", () => bump(1));
+$("unitBtn").addEventListener("click", () => {
+  session.unit = settings.unit = session.unit === "lb" ? "kg" : "lb";
+  store.set("settings", settings); saveSession(); renderActive();
+});
+$("setDots").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-set]"); if (!b || b.disabled) return;
+  const i = +b.dataset.set, cur = session.weights[session.idx][i];
+  const v = prompt(`Weight for set ${i + 1} (${session.unit}). Leave blank for bodyweight.`, cur ?? "");
+  if (v === null) return;
+  session.weights[session.idx][i] = parseW(v);
   saveSession(); renderActive();
 });
 $("prevBtn").addEventListener("click", () => { session.idx = Math.max(0, session.idx - 1); saveSession(); renderActive(); });
@@ -237,7 +311,8 @@ function finishSession() {
   const { plan: p, setsDone, startedAt } = session;
   const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   const sets = setsDone.reduce((s, x) => s + x, 0);
-  const exercises = p.items.filter((_, i) => setsDone[i] > 0).map((it) => it.ex.name);
+  const exercises = p.items.map((it, i) => ({ name: it.ex.name, sets: session.weights[i].slice(0, setsDone[i]), unit: session.unit }))
+    .filter((e) => e.sets.length > 0);
   const hist = store.get("history", []);
   hist.unshift({ date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises });
   store.set("history", hist.slice(0, 100));
@@ -274,7 +349,7 @@ function renderHistory() {
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
     <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets</div>
-    <div class="muted">${h.exercises.join(", ")}</div></li>`).join("")
+    ${histExercises(h).map((e) => `<div class="hist-ex"><span>${e.name}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
     : `<li class="muted">No workouts yet. Go lift something!</li>`;
 }
 let returnTo = "setup";
@@ -289,9 +364,12 @@ $("clearHistory").addEventListener("click", () => { if (confirm("Delete all work
 // ---------- boot ----------
 renderSetup();
 const saved = store.get("session", null);
-if (saved && saved.plan) { session = saved; plan = saved.plan; enterActive(); }
+if (saved && saved.plan) { session = saved; plan = saved.plan; ensureWeights(); enterActive(); }
 else show("setup");
 
 if ("serviceWorker" in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  // when an update is installed, reload once so the new version shows (an in-progress workout resumes)
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) location.reload(); });
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
