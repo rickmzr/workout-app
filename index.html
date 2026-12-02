@@ -62,8 +62,9 @@
         <div class="muted small-caps" id="activeGroup"></div>
         <h2 id="activeName"></h2>
         <p id="activeCue" class="cue"></p>
-        <div class="target"><span id="activeReps"></span> reps</div>
+        <div class="target">Target: <span id="activeReps"></span></div>
 
+        <div class="field-label">Weight</div>
         <div class="weight-row">
           <button id="wMinus" class="secondary step" aria-label="Decrease weight">−5</button>
           <div class="weight-field">
@@ -72,10 +73,21 @@
           </div>
           <button id="wPlus" class="secondary step" aria-label="Increase weight">+5</button>
         </div>
+        <div id="repsBlock">
+          <div class="field-label">Reps</div>
+          <div class="weight-row">
+            <button id="rMinus" class="secondary step" aria-label="Fewer reps">−1</button>
+            <div class="weight-field">
+              <input id="repsInput" type="number" inputmode="numeric" step="1" min="0" placeholder="0" aria-label="Reps for this set">
+              <span class="unit unit-static">reps</span>
+            </div>
+            <button id="rPlus" class="secondary step" aria-label="More reps">+1</button>
+          </div>
+        </div>
         <div id="lastTime" class="last-time"></div>
 
         <div id="setDots" class="set-dots"></div>
-        <p class="hint tiny">Tap a finished set to change its weight.</p>
+        <p class="hint tiny">Tap a finished set to fix its weight or reps.</p>
       </div>
 
       <div id="restPanel" class="rest hidden">
@@ -131,15 +143,16 @@
         <button id="detailBack" class="ghost small">‹ Back</button>
       </div>
       <h2 id="detailName" class="detail-name"></h2>
+      <div id="metricToggle" class="segmented metric-toggle" role="radiogroup" aria-label="Chart measure"></div>
       <div id="detailStats" class="stats"></div>
       <div class="card chart-card">
-        <div class="chart-title">Top set weight per workout</div>
+        <div id="chartTitle" class="chart-title"></div>
         <div id="chart" class="chart"></div>
         <div id="chartTip" class="chart-tip hidden" role="status" aria-live="polite"></div>
       </div>
       <h3 class="section-label">Sessions</h3>
       <table class="sessions">
-        <thead><tr><th>Date</th><th>Sets</th><th>Top</th></tr></thead>
+        <thead><tr><th>Date</th><th>Sets</th><th id="tableMetric">Top</th></tr></thead>
         <tbody id="detailTable"></tbody>
       </table>
     </section>

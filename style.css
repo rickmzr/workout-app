@@ -89,7 +89,11 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   display: grid; place-items: center; font-weight: 700; color: var(--muted); }
 .set-dots span.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .set-dots span.current { border-color: var(--accent); color: var(--text); }
-.weight-row { display: flex; gap: 8px; margin-top: 16px; align-items: stretch; }
+.weight-row { display: flex; gap: 8px; align-items: stretch; }
+.field-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin: 14px 0 6px; }
+.unit-static { display: flex; align-items: center; font-size: 14px; }
+.set-dot { min-width: 44px; }
+.metric-toggle { margin-bottom: 10px; }
 .step { flex: none; width: 64px; font-size: 18px; font-weight: 600; padding: 0; }
 .weight-field { flex: 1; display: flex; align-items: center; background: var(--bg); border: 2px solid var(--surface-2);
   border-radius: var(--radius); overflow: hidden; }

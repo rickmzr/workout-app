@@ -32,7 +32,7 @@ const store = {
 const settings = store.get("settings", { time: 30, groups: [], equip: "gym" });
 settings.unit ??= "lb";
 let plan = null;      // { time, groups, equip, warmup:[], items:[{ex, sets, rest}] }
-let session = null;   // { plan, idx, setsDone:[], weights:[[...]], curWeight:[], unit, startedAt, restEndsAt }
+let session = null;   // { plan, idx, setsDone:[], weights:[[...]], reps:[[...]], curWeight:[], curReps:[], unit, startedAt, restEndsAt }
 let ticker = null;
 let wakeLock = null;
 
@@ -126,8 +126,13 @@ function estMinutes(p) {
 
 function lastBadge(name) {
   const l = lastLog(name); if (!l) return "";
-  const top = Math.max(...l.sets.filter((w) => w != null));
-  return ` · <span class="ex-last">last ${top} ${l.unit}</span>`;
+  const ws = l.sets.filter((w) => w != null);
+  if (ws.length) {
+    const top = Math.max(...ws), i = l.sets.indexOf(top), r = l.reps?.[i];
+    return ` · <span class="ex-last">last ${top} ${l.unit}${r != null ? ` × ${r}` : ""}</span>`;
+  }
+  const rs = (l.reps || []).filter((r) => r != null);
+  return rs.length ? ` · <span class="ex-last">last ${Math.max(...rs)} reps</span>` : "";
 }
 
 function renderPlan() {
@@ -160,19 +165,33 @@ $("buildBtn").addEventListener("click", () => { buildPlan(); renderPlan(); show(
 $("shuffleBtn").addEventListener("click", () => { buildPlan(); renderPlan(); });
 $("backToSetup").addEventListener("click", () => show("setup"));
 
-// ---------- weights ----------
+// ---------- weights & reps ----------
 const parseW = (v) => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
+const parseR = (v) => { const n = parseInt(String(v), 10); return Number.isFinite(n) && n >= 0 ? n : null; };
+// timed holds like "30s" or "30s/side" don't get a reps box
+const isTimed = (target) => /\d+s(\/|$)/.test(target);
+const firstNum = (target) => parseR(String(target).match(/\d+/)?.[0]);
+const hasData = (e) => e.sets.some((w) => w != null) || (e.reps || []).some((r) => r != null);
+// one set as text: "140×8", "140", "BW×12" or "12"
+function setStr(w, r, bwOnly) {
+  if (w == null && r == null) return "✓";
+  if (r == null) return `${w}`;
+  if (w == null) return bwOnly ? `${r}` : `BW×${r}`;
+  return `${w}×${r}`;
+}
 const stepFor = (unit) => (unit === "kg" ? 2.5 : 5);
 const histExercises = (h) => h.exercises.map((e) => (typeof e === "string" ? { name: e, sets: [], unit: "lb" } : e));
 const fmtSets = (e) => {
-  const ws = e.sets.filter((w) => w != null);
-  if (!ws.length) return e.sets.length ? `${e.sets.length} sets` : "";
-  return `${e.sets.map((w) => (w == null ? "BW" : w)).join(" · ")} ${e.unit}`;
+  const reps = e.reps || [];
+  const anyW = e.sets.some((w) => w != null), anyR = reps.some((r) => r != null);
+  if (!anyW && !anyR) return e.sets.length ? `${e.sets.length} sets` : "";
+  const txt = e.sets.map((w, i) => setStr(w == null && anyW && reps[i] == null ? "BW" : w, reps[i], !anyW)).join(" · ");
+  return `${txt} ${anyW ? e.unit : "reps"}`;
 };
 // most recent logged weights for an exercise, from history
 function lastLog(name) {
   for (const h of store.get("history", [])) {
-    const e = histExercises(h).find((x) => x.name === name && x.sets.some((w) => w != null));
+    const e = histExercises(h).find((x) => x.name === name && hasData(x));
     if (e) return { ...e, date: h.date };
   }
   return null;
@@ -194,6 +213,13 @@ function ensureWeights() {
     const w = last ? [...last.sets].reverse().find((x) => x != null) : null;
     return w ?? "";
   });
+  session.reps ??= session.plan.items.map(() => []);
+  session.curReps ??= session.plan.items.map((it) => {
+    if (isTimed(it.ex.reps)) return "";
+    const last = lastLog(it.ex.name);
+    const r = last?.reps ? [...last.reps].reverse().find((x) => x != null) : null;
+    return r ?? firstNum(it.ex.reps) ?? "";
+  });
 }
 
 function enterActive() {
@@ -211,17 +237,21 @@ function renderActive() {
   $("activeGroup").textContent = groupLabel(it.ex.group);
   $("activeName").textContent = it.ex.name;
   $("activeCue").textContent = it.ex.cue;
-  $("activeReps").textContent = it.ex.reps;
-  const ws = session.weights[idx];
+  $("activeReps").textContent = isTimed(it.ex.reps) ? `${it.ex.reps} hold` : `${it.ex.reps} reps`;
+  const ws = session.weights[idx], rs = session.reps[idx];
+  const timed = isTimed(it.ex.reps);
   $("setDots").innerHTML = Array.from({ length: it.sets }, (_, i) => {
     const done = i < setsDone[idx];
-    const label = done ? (ws[i] == null ? "BW" : ws[i]) : "";
+    const label = done ? setStr(ws[i] ?? (rs[i] == null ? "BW" : null), rs[i]) : "";
     return `<button class="set-dot" data-set="${i}" ${done ? "" : "disabled"} aria-label="Set ${i + 1}${done ? `, ${label}` : ""}">
       <span class="${done ? "done" : i === setsDone[idx] ? "current" : ""}">${i + 1}</span><small>${label}</small></button>`;
   }).join("");
   const input = $("weightInput");
   if (document.activeElement !== input) input.value = session.curWeight[idx];
   input.placeholder = it.ex.equip === "body" ? "BW" : "0";
+  $("repsBlock").classList.toggle("hidden", timed);
+  const rInput = $("repsInput");
+  if (document.activeElement !== rInput) rInput.value = session.curReps[idx];
   $("unitBtn").textContent = session.unit;
   const st = stepFor(session.unit);
   $("wMinus").textContent = `−${st}`; $("wPlus").textContent = `+${st}`;
@@ -265,6 +295,7 @@ $("doneSetBtn").addEventListener("click", () => {
   const it = p.items[idx];
   if (setsDone[idx] < it.sets) {
     session.weights[idx][setsDone[idx]] = parseW(session.curWeight[idx]);
+    session.reps[idx][setsDone[idx]] = isTimed(it.ex.reps) ? null : parseR(session.curReps[idx]);
     setsDone[idx]++;
     const anyLeft = nextIncomplete() !== -1 || setsDone[idx] < it.sets;
     if (anyLeft) session.restEndsAt = Date.now() + it.rest * 1000;
@@ -285,6 +316,15 @@ function bump(dir) {
   session.curWeight[session.idx] = Math.max(0, Math.round((cur + dir * st) * 100) / 100);
   saveSession(); renderActive();
 }
+$("repsInput").addEventListener("input", (e) => { session.curReps[session.idx] = e.target.value; saveSession(); });
+$("repsInput").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+function bumpReps(dir) {
+  const cur = parseR(session.curReps[session.idx]) ?? 0;
+  session.curReps[session.idx] = Math.max(0, cur + dir);
+  saveSession(); renderActive();
+}
+$("rMinus").addEventListener("click", () => bumpReps(-1));
+$("rPlus").addEventListener("click", () => bumpReps(1));
 $("wMinus").addEventListener("click", () => bump(-1));
 $("wPlus").addEventListener("click", () => bump(1));
 $("unitBtn").addEventListener("click", () => {
@@ -293,10 +333,19 @@ $("unitBtn").addEventListener("click", () => {
 });
 $("setDots").addEventListener("click", (e) => {
   const b = e.target.closest("[data-set]"); if (!b || b.disabled) return;
-  const i = +b.dataset.set, cur = session.weights[session.idx][i];
-  const v = prompt(`Weight for set ${i + 1} (${session.unit}). Leave blank for bodyweight.`, cur ?? "");
-  if (v === null) return;
-  session.weights[session.idx][i] = parseW(v);
+  const i = +b.dataset.set, k = session.idx;
+  const w = session.weights[k][i], r = session.reps[k][i];
+  if (isTimed(session.plan.items[k].ex.reps)) {
+    const v = prompt(`Weight for set ${i + 1} (${session.unit}). Leave blank for bodyweight.`, w ?? "");
+    if (v === null) return;
+    session.weights[k][i] = parseW(v);
+  } else {
+    const v = prompt(`Set ${i + 1}: weight x reps (e.g. 135 x 8). Leave the weight blank for bodyweight.`, `${w ?? ""} x ${r ?? ""}`);
+    if (v === null) return;
+    const parts = v.split(/[x×*]/i);
+    session.weights[k][i] = parseW(parts[0]);
+    if (parts.length > 1) session.reps[k][i] = parseR(parts[1]);
+  }
   saveSession(); renderActive();
 });
 $("prevBtn").addEventListener("click", () => { session.idx = Math.max(0, session.idx - 1); saveSession(); renderActive(); });
@@ -311,7 +360,9 @@ function finishSession() {
   const { plan: p, setsDone, startedAt } = session;
   const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   const sets = setsDone.reduce((s, x) => s + x, 0);
-  const exercises = p.items.map((it, i) => ({ name: it.ex.name, sets: session.weights[i].slice(0, setsDone[i]), unit: session.unit }))
+  const exercises = p.items.map((it, i) => ({ name: it.ex.name, unit: session.unit,
+      sets: Array.from({ length: setsDone[i] }, (_, k) => session.weights[i][k] ?? null),
+      reps: Array.from({ length: setsDone[i] }, (_, k) => session.reps[i][k] ?? null) }))
     .filter((e) => e.sets.length > 0);
   const hist = store.get("history", []);
   hist.unshift({ date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises });
@@ -349,7 +400,7 @@ function renderHistory() {
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
     <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets</div>
-    ${histExercises(h).map((e) => e.sets.some((w) => w != null)
+    ${histExercises(h).map((e) => hasData(e)
       ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${e.name}</span><span>${fmtSets(e)}</span></button>`
       : `<div class="hist-ex"><span>${e.name}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
     : `<li class="muted">No workouts yet. Go lift something!</li>`;
@@ -387,59 +438,101 @@ const convert = (w, from, to) => (from === to ? w : roundHalf(to === "kg" ? w * 
 const shortDate = (t) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// chronological points for one exercise, all in the user's current unit
+// what can be charted. Weighted lifts: top weight / estimated 1-rep max. Bodyweight: reps.
+const METRICS = {
+  top:   { label: "Top weight", title: "Heaviest set per workout", col: "Top" },
+  e1rm:  { label: "Est. 1-rep max", title: "Estimated 1-rep max (Epley) per workout", col: "Est. 1RM" },
+  best:  { label: "Best set", title: "Most reps in one set per workout", col: "Best" },
+  total: { label: "Total reps", title: "Total reps per workout", col: "Total" },
+};
+let detailMetric = null;
+const epley = (w, r) => (r <= 1 ? w : w * (1 + r / 30));
+
+// chronological points for one exercise, weights in the user's current unit
 function seriesFor(name) {
   const unit = settings.unit;
   const pts = [];
   for (const h of store.get("history", [])) {
     for (const e of histExercises(h)) {
-      if (e.name !== name) continue;
-      const ws = e.sets.filter((w) => w != null).map((w) => convert(w, e.unit, unit));
-      if (ws.length) pts.push({ date: h.date, top: Math.max(...ws), sets: ws, n: e.sets.length });
+      if (e.name !== name || !hasData(e)) continue;
+      const reps = e.reps || [];
+      const sets = e.sets.map((w, i) => ({ w: w == null ? null : convert(w, e.unit, unit), r: reps[i] ?? null }));
+      const ws = sets.filter((s) => s.w != null), rs = sets.filter((s) => s.r != null);
+      const e1 = sets.filter((s) => s.w != null && s.r != null && s.r > 0).map((s) => epley(s.w, s.r));
+      pts.push({
+        date: h.date, sets,
+        top: ws.length ? Math.max(...ws.map((s) => s.w)) : null,
+        e1rm: e1.length ? roundHalf(Math.max(...e1)) : null,
+        best: rs.length ? Math.max(...rs.map((s) => s.r)) : null,
+        total: rs.length ? rs.reduce((t, s) => t + s.r, 0) : null,
+      });
     }
   }
   return pts.sort((a, b) => a.date - b.date);
 }
+function metricsFor(pts) {
+  const has = (k) => pts.some((p) => p[k] != null);
+  return has("top") ? ["top", ...(has("e1rm") ? ["e1rm"] : [])] : ["best", "total"].filter(has);
+}
+const metricUnit = (k) => (k === "top" || k === "e1rm" ? settings.unit : "reps");
+const setsText = (p) => {
+  const anyW = p.sets.some((s) => s.w != null);
+  return p.sets.map((s) => setStr(s.w == null && anyW && s.r == null ? "BW" : s.w, s.r, !anyW)).join(" · ");
+};
 
 function loggedExercises() {
   const seen = new Map(); // name -> last date
   for (const h of store.get("history", []))
     for (const e of histExercises(h))
-      if (e.sets.some((w) => w != null) && !seen.has(e.name)) seen.set(e.name, h.date);
+      if (hasData(e) && !seen.has(e.name)) seen.set(e.name, h.date);
   return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
 }
 
-function deltaHtml(d) {
+function deltaHtml(d, u) {
   if (!d) return `<small>no change</small>`;
-  return `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${roundHalf(d)} ${settings.unit}</small>`;
+  return `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${roundHalf(d)} ${u}</small>`;
 }
 
 function renderProgressList() {
   const names = loggedExercises();
   $("progressList").innerHTML = names.length ? names.map((n) => {
-    const s = seriesFor(n), last = s[s.length - 1];
+    const all = seriesFor(n), k = metricsFor(all)[0];
+    const s = all.filter((p) => p[k] != null), last = s[s.length - 1], u = metricUnit(k);
+    const lastAll = all[all.length - 1];
     return `<li><button data-ex="${encodeURIComponent(n)}">
       <div class="pl-body"><div class="pl-name">${esc(n)}</div>
-        <div class="pl-meta">${s.length} workout${s.length > 1 ? "s" : ""} · last ${shortDate(last.date)}</div></div>
-      <div class="pl-val">${last.top} ${settings.unit}${s.length > 1 ? deltaHtml(last.top - s[0].top) : ""}</div>
+        <div class="pl-meta">${all.length} workout${all.length > 1 ? "s" : ""} · last ${shortDate(lastAll.date)}</div></div>
+      <div class="pl-val">${last ? `${last[k]} ${u}` : ""}${s.length > 1 ? deltaHtml(last[k] - s[0][k], u) : ""}</div>
       <span class="chev" aria-hidden="true">›</span></button></li>`;
-  }).join("") : `<li class="muted">Log weights during a workout and your lifts will show up here.</li>`;
+  }).join("") : `<li class="muted">Log weights or reps during a workout and your lifts will show up here.</li>`;
 }
 
-function openDetail(name) {
-  const s = seriesFor(name), u = settings.unit;
+function openDetail(name, metric) {
+  const all = seriesFor(name), avail = metricsFor(all);
+  if (!all.length || !avail.length) return;
+  detailMetric = avail.includes(metric) ? metric : avail[0];
+  const k = detailMetric, u = metricUnit(k), s = all.filter((p) => p[k] != null);
   $("detailName").textContent = name;
-  const best = Math.max(...s.map((p) => p.top));
-  const last = s[s.length - 1];
+  $("metricToggle").classList.toggle("hidden", avail.length < 2);
+  $("metricToggle").innerHTML = avail.map((m) =>
+    `<button class="chip" role="radio" aria-checked="${m === k}" data-metric="${m}">${METRICS[m].label}</button>`).join("");
+  $("chartTitle").textContent = METRICS[k].title;
+  $("tableMetric").textContent = METRICS[k].col;
+  const best = Math.max(...s.map((p) => p[k]));
+  const last = s[s.length - 1], chg = s.length > 1 ? roundHalf(last[k] - s[0][k]) : null;
   $("detailStats").innerHTML = `
     <div class="stat"><div class="k">Best</div><div class="v">${best} <small>${u}</small></div></div>
-    <div class="stat"><div class="k">Latest</div><div class="v">${last.top} <small>${u}</small></div></div>
-    <div class="stat"><div class="k">Change</div><div class="v">${s.length > 1 ? `${last.top - s[0].top >= 0 ? "+" : ""}${roundHalf(last.top - s[0].top)}` : "–"} <small>${u}</small></div></div>`;
-  $("detailTable").innerHTML = s.slice().reverse().map((p) =>
-    `<tr><td>${shortDate(p.date)}</td><td>${p.sets.join(" · ")}</td><td>${p.top}</td></tr>`).join("");
-  show("progressDetail");
-  drawChart(s);
+    <div class="stat"><div class="k">Latest</div><div class="v">${last[k]} <small>${u}</small></div></div>
+    <div class="stat"><div class="k">Change</div><div class="v">${chg == null ? "–" : `${chg >= 0 ? "+" : ""}${chg}`} <small>${u}</small></div></div>`;
+  $("detailTable").innerHTML = all.slice().reverse().map((p) =>
+    `<tr><td>${shortDate(p.date)}</td><td>${setsText(p)}</td><td>${p[k] ?? "–"}</td></tr>`).join("");
+  if (currentScreen() !== "progressDetail") show("progressDetail");
+  drawChart(s, k);
 }
+$("metricToggle").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-metric]"); if (!b) return;
+  openDetail($("detailName").textContent, b.dataset.metric);
+});
 
 // "nice" axis ticks
 function niceTicks(min, max, count = 4) {
@@ -451,24 +544,25 @@ function niceTicks(min, max, count = 4) {
   return out;
 }
 
-function drawChart(pts) {
+function drawChart(pts, k = "top") {
+  const u = metricUnit(k);
   const el = $("chart"), tip = $("chartTip");
   tip.classList.add("hidden");
   if (pts.length < 2) {
-    el.innerHTML = `<div class="chart-empty">Log this lift in one more workout to see a trend.</div>`;
+    el.innerHTML = `<div class="chart-empty">Log this in one more workout to see a trend.</div>`;
     return;
   }
   const W = el.clientWidth || 320, H = 230, m = { t: 30, r: 18, b: 26, l: 40 };
   el.dataset.w = W;
-  const ticks = niceTicks(Math.min(...pts.map((p) => p.top)), Math.max(...pts.map((p) => p.top)));
+  const ticks = niceTicks(Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k])));
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
   const t0 = pts[0].date, t1 = pts[pts.length - 1].date;
   const x = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (W - m.l - m.r);
   const y = (v) => H - m.b - ((v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
-  const best = Math.max(...pts.map((p) => p.top));
-  const bestIdx = pts.findIndex((p) => p.top === best);
+  const best = Math.max(...pts.map((p) => p[k]));
+  const bestIdx = pts.findIndex((p) => p[k] === best);
   const lastIdx = pts.length - 1;
-  const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.top).toFixed(1)}`).join("");
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
   const area = `${path}L${x(t1).toFixed(1)},${H - m.b}L${x(t0).toFixed(1)},${H - m.b}Z`;
   // x labels: first, last, and a middle one if there's room
   const xl = [0, lastIdx];
@@ -478,18 +572,18 @@ function drawChart(pts) {
   // direct labels only on best and latest
   const lblIdx = [...new Set([bestIdx, lastIdx])];
   const labels = lblIdx.map((i) => {
-    const px = x(pts[i].date), py = y(pts[i].top);
+    const px = x(pts[i].date), py = y(pts[i][k]);
     const anchor = px > W - 40 ? "end" : px < m.l + 30 ? "start" : "middle";
     // if the line comes down into this point, put the label underneath so it doesn't sit on the line
-    const below = i > 0 && i !== bestIdx && pts[i - 1].top > pts[i].top;
-    return `<text class="lbl" x="${px}" y="${below ? py + 20 : py - 10}" text-anchor="${anchor}">${pts[i].top}${i === bestIdx ? " ★" : ""}</text>`;
+    const below = i > 0 && i !== bestIdx && pts[i - 1][k] > pts[i][k];
+    return `<text class="lbl" x="${px}" y="${below ? py + 20 : py - 10}" text-anchor="${anchor}">${pts[i][k]}${i === bestIdx ? " ★" : ""}</text>`;
   }).join("");
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Top set weight over ${pts.length} workouts, from ${pts[0].top} to ${pts[lastIdx].top} ${settings.unit}. Best ${best}.">
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${METRICS[k].label} over ${pts.length} workouts, from ${pts[0][k]} to ${pts[lastIdx][k]} ${u}. Best ${best}.">
     ${ticks.map((v) => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${xLabels}
     <path class="area" d="${area}"/>
     <path class="line" d="${path}"/>
-    ${pts.map((p) => `<circle class="dot" cx="${x(p.date)}" cy="${y(p.top)}" r="4"/>`).join("")}
+    ${pts.map((p) => `<circle class="dot" cx="${x(p.date)}" cy="${y(p[k])}" r="4"/>`).join("")}
     ${labels}
     <line id="cross" class="cross hidden" y1="${m.t}" y2="${H - m.b}"/>
     <circle id="hot" class="hot hidden" r="6"/>
@@ -502,11 +596,11 @@ function drawChart(pts) {
     const r = svg.getBoundingClientRect();
     const px = ((ev.clientX - r.left) / r.width) * W;
     let bi = 0; pts.forEach((p, i) => { if (Math.abs(x(p.date) - px) < Math.abs(x(pts[bi].date) - px)) bi = i; });
-    const p = pts[bi], cx = x(p.date), cy = y(p.top);
+    const p = pts[bi], cx = x(p.date), cy = y(p[k]);
     cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.classList.remove("hidden");
     hot.setAttribute("cx", cx); hot.setAttribute("cy", cy); hot.classList.remove("hidden");
     tip.innerHTML = `<div class="tt-date">${new Date(p.date).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</div>
-      <div class="tt-val">${p.top} ${settings.unit}${bi === bestIdx ? " · best" : ""}</div><div class="tt-date">${p.sets.join(" · ")}</div>`;
+      <div class="tt-val">${p[k]} ${u}${bi === bestIdx ? " · best" : ""}</div><div class="tt-date">${setsText(p)}</div>`;
     tip.classList.remove("hidden");
     const left = (cx / W) * r.width + 10; // card has 10px padding
     const half = tip.offsetWidth / 2, cardW = el.parentElement.clientWidth;
@@ -520,7 +614,7 @@ function drawChart(pts) {
 // redraw only when the width actually changes (mobile browsers fire resize when the address bar hides)
 window.addEventListener("resize", () => {
   const el = $("chart");
-  if (currentScreen() === "progressDetail" && +el.dataset.w !== el.clientWidth) drawChart(seriesFor($("detailName").textContent));
+  if (currentScreen() === "progressDetail" && +el.dataset.w !== el.clientWidth) openDetail($("detailName").textContent, detailMetric);
 });
 $("clearHistory").addEventListener("click", () => { if (confirm("Delete all workout history?")) { store.del("history"); renderHistory(); } });
 
