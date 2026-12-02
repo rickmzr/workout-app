@@ -148,6 +148,7 @@ function refreshVisibleScreen() {
   const cur = currentScreen();
   if (cur === "history") renderHistory();
   if (cur === "progress") renderProgressList();
+  if (cur === "setup") renderStreakLine();
 }
 
 // ---------- UI ----------

@@ -27,6 +27,7 @@
   <main>
     <!-- SETUP -->
     <section id="setup" class="screen">
+      <p id="streakLine" class="streak-line home hidden"></p>
       <h2>How long do you have?</h2>
       <div class="chips" id="timeChips" role="radiogroup" aria-label="Workout length"></div>
 
@@ -123,9 +124,11 @@
     <!-- DONE -->
     <section id="done" class="screen hidden">
       <div class="card center">
-        <div class="big-emoji" aria-hidden="true">💪</div>
-        <h2>Workout complete</h2>
+        <div id="doneEmoji" class="big-emoji" aria-hidden="true">💪</div>
+        <h2 id="doneTitle">Workout complete</h2>
         <p id="doneStats"></p>
+        <ul id="donePrs" class="pr-list hidden"></ul>
+        <p id="doneStreak" class="streak-line hidden"></p>
         <p id="doneSync" class="muted small-note"></p>
       </div>
       <button id="againBtn" class="primary big">New workout</button>
@@ -157,6 +160,18 @@
         <button id="progressBack" class="ghost small">‹ Back</button>
         <h2>Progress</h2>
       </div>
+      <div id="streakStats" class="stats"></div>
+      <div class="card cal-card">
+        <div class="cal-head">
+          <button id="calPrev" class="ghost small cal-nav" aria-label="Previous month">‹</button>
+          <div id="calTitle" class="cal-title" aria-live="polite"></div>
+          <button id="calNext" class="ghost small cal-nav" aria-label="Next month">›</button>
+        </div>
+        <div class="cal-grid cal-dow" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div id="calGrid" class="cal-grid"></div>
+        <div id="calDay" class="cal-day" aria-live="polite"></div>
+      </div>
+      <h3 class="section-label">Lifts</h3>
       <p class="hint">Tap a lift to see your weight over time.</p>
       <ul id="progressList" class="progress-list"></ul>
     </section>
@@ -181,6 +196,8 @@
       </table>
     </section>
   </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- FORM DEMO SHEET -->
   <div id="formSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="formTitle">

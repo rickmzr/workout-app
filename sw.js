@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve cache-first, refresh in background.
-const CACHE = "gym-picker-v10";
+const CACHE = "gym-picker-v11";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "exercises.js", "animations.js", "config.js", "drive-sync.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
 

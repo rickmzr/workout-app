@@ -14,6 +14,8 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Rest timer beeps and vibrates; with notifications allowed, it also alerts you when the screen is off or you're in another app
 - Workout history is stored on your phone, with the weights for every set
 - A progress chart for each lift: top weight or estimated 1-rep max, plus best set or total reps for bodyweight moves
+- Personal records: a 🏆 pop-up the moment a set beats your best, and a PR summary when you finish (heaviest weight, estimated 1-rep max, or most reps for bodyweight moves)
+- A weekly streak (weeks with at least one workout) on the home screen, and a calendar of the days you trained on the **Progress** screen
 - Works offline once installed
 - Light and dark mode: follows your phone's setting, or pick one under **Appearance** on the home screen
 - Back up your history to a file (or share it to Google Drive or email) and restore it on any phone

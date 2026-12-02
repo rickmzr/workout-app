@@ -57,6 +57,7 @@ const fmt = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60
 const groupLabel = (id) => GROUPS.find((g) => g.id === id)?.label ?? id;
 
 function show(id) {
+  if (id === "setup") renderStreakLine();
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("hidden", s.id !== id));
   window.scrollTo(0, 0);
 }
@@ -70,6 +71,7 @@ function renderSetup() {
   $("equipChips").innerHTML = EQUIP.map((e) =>
     `<button class="chip" role="radio" aria-checked="${settings.equip === e.id}" data-equip="${e.id}">${e.label}</button>`).join("");
   $("buildBtn").disabled = settings.groups.length === 0;
+  renderStreakLine();
   $("themeChips").innerHTML = THEMES.map((t) =>
     `<button class="chip" role="radio" aria-checked="${settings.theme === t.id}" data-theme-id="${t.id}">${t.label}</button>`).join("");
 }
@@ -287,6 +289,90 @@ function suggestFor(ex, unit) {
   return { w: top, reps: aim, kind: "same", text: `Stay at <strong>${top} ${unit}</strong> and add a rep: aim for ${aim}+ on every set.` };
 }
 
+// ---------- personal records ----------
+// best weight, best estimated 1-rep max and best bodyweight reps across logs, converted to `unit`
+function bestsOf(logs, unit) {
+  const b = { any: false, w: null, e1: null, e1set: null, reps: null };
+  for (const log of logs) {
+    const reps = log.reps || [];
+    log.sets.forEach((raw, i) => {
+      const r = reps[i] ?? null;
+      if (raw == null && r == null) return;
+      b.any = true;
+      if (raw == null) { if (r != null && (b.reps == null || r > b.reps)) b.reps = r; return; }
+      const w = convert(raw, log.unit, unit);
+      if (b.w == null || w > b.w) b.w = w;
+      if (r > 0 && w > 0) { const e = epley(w, r); if (b.e1 == null || e > b.e1) { b.e1 = e; b.e1set = { w, r }; } }
+    });
+  }
+  return b;
+}
+const logsIn = (hist, name) => hist.flatMap((h) => histExercises(h).filter((x) => x.name === name && hasData(x)));
+// a new record for one exercise of a finished workout, compared with everything before it
+function prFor(e, hist) {
+  const prior = bestsOf(logsIn(hist, e.name), e.unit);
+  if (!prior.any) return null;   // first time doing it: nothing to beat yet
+  const cur = bestsOf([e], e.unit);
+  const pr = (kind, value, prev, extra) => ({ name: e.name, kind, value, prev, unit: e.unit, ...extra });
+  if (cur.w != null && prior.w != null && cur.w > prior.w + 0.25) return pr("weight", cur.w, prior.w);
+  if (cur.e1 != null && prior.e1 != null && cur.e1 > prior.e1 + 0.25)
+    return pr("e1rm", roundHalf(cur.e1), roundHalf(prior.e1), { w: cur.e1set.w, r: cur.e1set.r });
+  if (cur.w == null && cur.reps != null && prior.reps != null && cur.reps > prior.reps) return pr("reps", cur.reps, prior.reps);
+  return null;
+}
+function prText(p) {
+  if (p.kind === "weight") return `<strong>${p.value} ${p.unit}</strong> top set <span class="muted">(was ${p.prev})</span>`;
+  if (p.kind === "e1rm") return `<strong>${p.w} ${p.unit} × ${p.r}</strong> · est. 1RM ${p.value} <span class="muted">(was ${p.prev})</span>`;
+  return `<strong>${p.value} reps</strong> in one set <span class="muted">(was ${p.prev})</span>`;
+}
+// does one set beat everything logged before this workout? (for the live pop-up)
+function setIsPr(name, unit, w, r) {
+  const prior = bestsOf(logsIn(store.get("history", []), name), unit);
+  if (!prior.any) return false;
+  if (w != null) {
+    if (prior.w != null && w > prior.w + 0.25) return true;
+    return r > 0 && prior.e1 != null && epley(w, r) > prior.e1 + 0.25;
+  }
+  return r != null && prior.w == null && prior.reps != null && r > prior.reps;
+}
+let toastTimer = null;
+function showToast(html) {
+  const t = $("toast");
+  t.innerHTML = html; t.classList.remove("hidden", "pop"); void t.offsetWidth; t.classList.add("pop");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 2800);
+}
+
+// ---------- streak (weeks with at least one workout, weeks start Monday) ----------
+function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; }
+function weekStart(t) { const d = dayStart(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
+const addWeeks = (ws, n) => { const d = new Date(ws); d.setDate(d.getDate() + 7 * n); return d.getTime(); };
+function streakInfo(hist = store.get("history", [])) {
+  const weeks = new Set(hist.map((h) => weekStart(h.date)));
+  const now = weekStart(Date.now());
+  const thisWeek = hist.filter((h) => weekStart(h.date) === now).length;
+  // this week still counts as "in progress": an empty current week doesn't break the streak yet
+  let w = weeks.has(now) ? now : addWeeks(now, -1), current = 0;
+  while (weeks.has(w)) { current++; w = addWeeks(w, -1); }
+  let best = 0, run = 0, prev = null;
+  for (const k of [...weeks].sort((a, b) => a - b)) {
+    run = prev != null && addWeeks(prev, 1) === k ? run + 1 : 1;
+    best = Math.max(best, run); prev = k;
+  }
+  return { current, best, thisWeek, total: hist.length, activeNow: weeks.has(now) };
+}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function streakLineText(s) {
+  if (!s.total) return "";
+  const wk = `${plural(s.thisWeek, "workout")} this week`;
+  if (!s.current) return `${wk} · train this week to start a streak`;
+  return `🔥 ${s.current}-week streak · ${s.activeNow ? wk : "train this week to keep it going"}`;
+}
+function renderStreakLine() {
+  const txt = streakLineText(streakInfo());
+  $("streakLine").textContent = txt;
+  $("streakLine").classList.toggle("hidden", !txt);
+}
+
 // ---------- active workout ----------
 function startSession() {
   session = { plan, idx: 0, setsDone: plan.items.map(() => 0), startedAt: Date.now(), restEndsAt: null };
@@ -398,6 +484,12 @@ $("doneSetBtn").addEventListener("click", () => {
   if (setsDone[idx] < it.sets) {
     session.weights[idx][setsDone[idx]] = parseW(session.curWeight[idx]);
     session.reps[idx][setsDone[idx]] = isTimed(it.ex.reps) ? null : parseR(session.curReps[idx]);
+    session.prShown ??= [];
+    if (!session.prShown[idx] && setIsPr(it.ex.name, session.unit, session.weights[idx][setsDone[idx]], session.reps[idx][setsDone[idx]])) {
+      session.prShown[idx] = true;
+      showToast(`🏆 New PR! <span>${esc(it.ex.name)}</span>`);
+      try { navigator.vibrate?.([80, 60, 80]); } catch {}
+    }
     setsDone[idx]++;
     const anyLeft = nextIncomplete() !== -1 || setsDone[idx] < it.sets;
     if (anyLeft) { session.restEndsAt = Date.now() + it.rest * 1000; session.restNotified = false; }
@@ -495,16 +587,31 @@ function finishSession() {
     store.del("session"); session = null;
     $("doneStats").textContent = "No sets logged, so nothing was saved.";
     $("doneSync").textContent = "";
+    renderDone([], null);
     show("done");
     return;
   }
-  hist.unshift({ date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises });
+  const prs = exercises.map((e) => prFor(e, hist)).filter(Boolean);
+  const entry = { date: Date.now(), mins, sets, groups: settings.groups.includes("full") ? ["full"] : p.groups, exercises };
+  if (prs.length) entry.prs = prs;
+  hist.unshift(entry);
   store.set("history", hist.slice(0, MAX_HISTORY));
   store.del("session"); session = null;
-  $("doneStats").textContent = `${mins} min · ${sets} sets · ${exercises.length} exercises`;
+  $("doneStats").textContent = `${mins} min · ${plural(sets, "set")} · ${plural(exercises.length, "exercise")}`;
+  renderDone(prs, streakInfo(hist));
   show("done");
   document.dispatchEvent(new Event("history-changed"));
   document.dispatchEvent(new Event("workout-finished"));
+}
+function renderDone(prs, streak) {
+  $("doneEmoji").textContent = prs.length ? "🏆" : "💪";
+  $("doneEmoji").classList.toggle("trophy", prs.length > 0);
+  $("doneTitle").textContent = prs.length ? (prs.length > 1 ? `${prs.length} new personal records!` : "New personal record!") : "Workout complete";
+  $("donePrs").innerHTML = prs.map((p) => `<li><span class="pr-name">${esc(p.name)}</span><span>${prText(p)}</span></li>`).join("");
+  $("donePrs").classList.toggle("hidden", !prs.length);
+  const txt = streak ? streakLineText(streak) : "";
+  $("doneStreak").textContent = txt;
+  $("doneStreak").classList.toggle("hidden", !txt);
 }
 $("againBtn").addEventListener("click", () => { renderSetup(); show("setup"); });
 $("startBtn").addEventListener("click", () => { unlockAudio(); document.dispatchEvent(new Event("workout-start")); startSession(); });
@@ -578,10 +685,13 @@ function renderHistory() {
   const hist = store.get("history", []);
   $("historyList").innerHTML = hist.length ? hist.map((h) => `
     <li><div class="when">${new Date(h.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
-    <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets</div>
-    ${histExercises(h).map((e) => hasData(e)
-      ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${esc(e.name)}</span><span>${fmtSets(e)}</span></button>`
-      : `<div class="hist-ex"><span>${esc(e.name)}</span><span>${fmtSets(e)}</span></div>`).join("")}</li>`).join("")
+    <div><strong>${h.groups.map(groupLabel).join(" + ")}</strong> · ${h.mins} min · ${h.sets} sets${h.prs?.length ? ` <span class="pr-badge">🏆 ${h.prs.length} PR${h.prs.length > 1 ? "s" : ""}</span>` : ""}</div>
+    ${histExercises(h).map((e) => {
+      const pr = h.prs?.some((p) => p.name === e.name) ? `<span class="pr-mark" title="Personal record">🏆</span> ` : "";
+      return hasData(e)
+        ? `<button class="hist-ex link" data-ex="${encodeURIComponent(e.name)}"><span>${pr}${esc(e.name)}</span><span>${fmtSets(e)}</span></button>`
+        : `<div class="hist-ex"><span>${pr}${esc(e.name)}</span><span>${fmtSets(e)}</span></div>`;
+    }).join("")}</li>`).join("")
     : `<li class="muted">No workouts yet. Go lift something!</li>`;
 }
 // side screens (history / progress) return to whatever main screen you came from
@@ -593,7 +703,7 @@ function openSide(id) {
   const cur = currentScreen();
   if (!SIDE.includes(cur)) returnTo = cur || "setup";
   if (id === "history") renderHistory();
-  if (id === "progress") renderProgressList();
+  if (id === "progress") { if (!SIDE.includes(cur)) { calMonth = null; calSel = null; } renderProgressList(); }
   show(id);
 }
 $("historyBtn").addEventListener("click", () => openSide("history"));
@@ -672,7 +782,56 @@ function deltaHtml(d, u) {
   return `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${roundHalf(d)} ${u}</small>`;
 }
 
+// ---------- training calendar ----------
+let calMonth = null;   // first day of the month being shown
+let calSel = null;     // selected day (start-of-day timestamp)
+const monthStart = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+function renderStreakStats() {
+  const s = streakInfo();
+  $("streakStats").innerHTML = `
+    <div class="stat"><div class="k">Streak</div><div class="v">${s.current} <small>wk${s.current === 1 ? "" : "s"}</small></div><div class="sub">best ${s.best}</div></div>
+    <div class="stat"><div class="k">This week</div><div class="v">${s.thisWeek}</div><div class="sub">workout${s.thisWeek === 1 ? "" : "s"}</div></div>
+    <div class="stat"><div class="k">Total</div><div class="v">${s.total}</div><div class="sub">workout${s.total === 1 ? "" : "s"}</div></div>`;
+}
+function renderCalendar() {
+  const hist = store.get("history", []);
+  const thisMonth = monthStart(Date.now());
+  calMonth ??= thisMonth;
+  const first = new Date(calMonth), y = first.getFullYear(), m = first.getMonth();
+  const days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const byDay = new Map();
+  for (const h of hist) { const k = dayStart(h.date).getTime(); byDay.set(k, [...(byDay.get(k) || []), h]); }
+  const today = dayStart(Date.now()).getTime();
+  const monthCount = hist.filter((h) => monthStart(h.date) === calMonth).length;
+  $("calTitle").innerHTML = `${first.toLocaleDateString([], { month: "long", year: "numeric" })}<small>${plural(monthCount, "workout")}</small>`;
+  $("calNext").disabled = calMonth >= thisMonth;
+  $("calPrev").disabled = !hist.length || calMonth <= monthStart(Math.min(...hist.map((h) => h.date)));
+  let html = "<span></span>".repeat(lead);
+  for (let d = 1; d <= days; d++) {
+    const t = new Date(y, m, d).getTime(), list = byDay.get(t);
+    const cls = ["cal-cell", list ? "on" : "", t === today ? "today" : "", t === calSel ? "sel" : ""].filter(Boolean).join(" ");
+    const label = new Date(t).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + (list ? `: ${plural(list.length, "workout")}` : "");
+    html += list
+      ? `<button class="${cls}" data-day="${t}" aria-label="${label}" aria-pressed="${t === calSel}">${d}</button>`
+      : `<span class="${cls}" aria-label="${label}">${d}</span>`;
+  }
+  $("calGrid").innerHTML = html;
+  const sel = calSel != null && monthStart(calSel) === calMonth ? byDay.get(calSel) : null;
+  $("calDay").innerHTML = sel ? sel.map((h) => `
+    <div class="cal-entry"><div><strong>${h.groups.map(groupLabel).join(" + ")}</strong>
+      <span class="muted">· ${new Date(h.date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${h.mins} min · ${plural(h.sets, "set")}</span></div>
+      ${h.prs?.length ? `<div class="pr-badge">🏆 ${h.prs.map((p) => esc(p.name)).join(", ")}</div>` : ""}</div>`).join("")
+    : `<p class="muted tiny-note">${hist.length ? "Tap a highlighted day to see that workout." : "Your training days will show up here."}</p>`;
+}
+$("calPrev").addEventListener("click", () => { const d = new Date(calMonth); calMonth = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(); renderCalendar(); });
+$("calNext").addEventListener("click", () => { const d = new Date(calMonth); calMonth = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); renderCalendar(); });
+$("calGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  calSel = calSel === +b.dataset.day ? null : +b.dataset.day; renderCalendar();
+});
+
 function renderProgressList() {
+  renderStreakStats(); renderCalendar();
   const names = loggedExercises();
   $("progressList").innerHTML = names.length ? names.map((n) => {
     const all = seriesFor(n), k = metricsFor(all)[0];
@@ -890,7 +1049,16 @@ function cleanHistory(list) {
     exercises: h.exercises.slice(0, 50).map((e) => (typeof e === "string" ? { name: e, sets: [], unit: "lb" } : e))
       .filter((e) => e && typeof e.name === "string")
       .map((e) => ({ name: e.name.slice(0, 80), sets: nums(e.sets), reps: nums(e.reps), unit: e.unit === "kg" ? "kg" : "lb" })),
+    ...cleanPrs(h.prs),
   }));
+}
+function cleanPrs(prs) {
+  if (!Array.isArray(prs)) return {};
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+  const out = prs.filter((p) => p && typeof p.name === "string" && ["weight", "e1rm", "reps"].includes(p.kind) && num(p.value) != null && num(p.prev) != null)
+    .slice(0, 50).map((p) => ({ name: p.name.slice(0, 80), kind: p.kind, value: p.value, prev: p.prev, unit: p.unit === "kg" ? "kg" : "lb",
+      ...(p.kind === "e1rm" ? { w: num(p.w) ?? 0, r: num(p.r) ?? 0 } : {}) }));
+  return out.length ? { prs: out } : {};
 }
 
 // ---------- boot ----------
