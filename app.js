@@ -66,8 +66,11 @@ function show(id) {
 function renderSetup() {
   $("timeChips").innerHTML = TIMES.map((t) =>
     `<button class="chip" role="radio" aria-checked="${settings.time === t}" data-time="${t}">${t} min</button>`).join("");
-  $("groupChips").innerHTML = GROUPS.map((g) =>
-    `<button class="chip" aria-pressed="${settings.groups.includes(g.id)}" data-group="${g.id}">${g.label}</button>`).join("");
+  const trained = lastTrainedByGroup();
+  $("groupChips").innerHTML = GROUPS.map((g) => {
+    const r = g.id === "full" ? "" : recentLabel(trained[g.id]);
+    return `<button class="chip" aria-pressed="${settings.groups.includes(g.id)}" data-group="${g.id}">${g.label}${r ? `<small class="recent">${r}</small>` : ""}</button>`;
+  }).join("");
   $("equipChips").innerHTML = EQUIP.map((e) =>
     `<button class="chip" role="radio" aria-checked="${settings.equip === e.id}" data-equip="${e.id}">${e.label}</button>`).join("");
   $("buildBtn").disabled = settings.groups.length === 0;
@@ -109,19 +112,66 @@ function setScheme(ex, time) {
 const itemSeconds = (it) => it.sets * WORK_SEC + (it.sets - 1) * it.rest + TRANSITION_SEC;
 const warmupMinutes = (time) => (time <= 15 ? 3 : 5);
 
-function candidatesFor(group, equip, exclude = new Set()) {
-  const allowed = EQUIP.find((e) => e.id === equip).allows;
-  const pool = EXERCISES.filter((x) => x.group === group && allowed.includes(x.equip) && !exclude.has(x.name));
-  // prefer the "best" equipment first (gym > dumbbell > body), compounds before isolations, random within
-  const rank = (x) => (x.type === "compound" ? 0 : 10) + allowed.indexOf(x.equip);
-  return shuffle(pool).sort((a, b) => rank(a) - rank(b) + (Math.random() - 0.5) * 1.5);
+// ---------- what your history says ----------
+const DAY_MS = 86400000;
+const REGULAR_DAYS = 28;   // a main lift done in the last 4 weeks is one of your "regulars"
+const ROTATE_DAYS = 7;     // accessories done in the last week get rotated out
+// per exercise: how often it was done in the last 4 weeks, and when it was last done
+function exerciseStats() {
+  const stats = new Map(), now = Date.now();
+  for (const h of store.get("history", [])) for (const e of histExercises(h)) {
+    const st = stats.get(e.name) || { recent: 0, last: 0 };
+    if (now - h.date < REGULAR_DAYS * DAY_MS) st.recent++;
+    st.last = Math.max(st.last, h.date);
+    stats.set(e.name, st);
+  }
+  return stats;
+}
+const isRegular = (ex, stats) => ex.type === "compound" && (stats.get(ex.name)?.recent ?? 0) > 0;
+// last time each body part was trained, from the exercises logged (so full-body days count too)
+function lastTrainedByGroup() {
+  const byName = new Map(EXERCISES.map((x) => [x.name, x.group])), out = {};
+  for (const h of store.get("history", [])) for (const e of histExercises(h)) {
+    const g = byName.get(e.name);
+    if (g && !(out[g] >= h.date)) out[g] = h.date;
+  }
+  return out;
+}
+const daysAgo = (t) => Math.round((dayStart(Date.now()) - dayStart(t)) / DAY_MS);
+function recentLabel(t) {
+  const d = t ? daysAgo(t) : Infinity;
+  return d === 0 ? "trained today" : d === 1 ? "trained yesterday" : d === 2 ? "trained 2 days ago" : "";
 }
 
-function buildPlan() {
+// mode "history": keep your regular main lifts and rotate recently-done accessories; "fresh": ignore regulars
+function candidatesFor(group, equip, exclude = new Set(), mode = "history") {
+  const allowed = EQUIP.find((e) => e.id === equip).allows;
+  const pool = EXERCISES.filter((x) => x.group === group && allowed.includes(x.equip) && !exclude.has(x.name));
+  const stats = exerciseStats(), now = Date.now();
+  // prefer the "best" equipment first (gym > dumbbell > body), compounds before isolations, random within
+  const score = (x) => {
+    let r = (x.type === "compound" ? 0 : 10) + allowed.indexOf(x.equip) + Math.random() * 1.5;
+    const st = stats.get(x.name);
+    if (x.type === "compound") {
+      if (mode === "history" && isRegular(x, stats)) r -= 4 + Math.min(st.recent, 4) * 0.5;
+    } else if (st && now - st.last < ROTATE_DAYS * DAY_MS) r += 3;   // did it this week: try something else
+    else if (!st || now - st.last > 2 * ROTATE_DAYS * DAY_MS) r -= 1; // not done in a while: bring it back
+    return r;
+  };
+  return pool.map((x) => [score(x), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+}
+
+function buildPlan(mode = "history") {
   const { time, equip } = settings;
   const groups = settings.groups.includes("full") ? FULL_BODY_ORDER : settings.groups;
   const budget = (time - warmupMinutes(time)) * 60;
-  const queues = Object.fromEntries(groups.map((g) => [g, candidatesFor(g, equip)]));
+  // per body part: two main lifts, then an accessory, then whatever ranks next
+  const queues = Object.fromEntries(groups.map((g) => {
+    const q = candidatesFor(g, equip, new Set(), mode);
+    const k = q.findIndex((x) => x.type === "isolation");
+    if (k > 2) q.splice(2, 0, ...q.splice(k, 1));
+    return [g, q];
+  }));
   const items = [];
   let used = 0;
   let progress = true;
@@ -140,7 +190,7 @@ function buildPlan() {
   // order: compounds first, then isolations, core last
   items.sort((a, b) => (a.ex.group === "core") - (b.ex.group === "core") || (a.ex.type === "isolation") - (b.ex.type === "isolation"));
   const warmup = [...new Set(groups.slice(0, 3).flatMap((g) => WARMUPS[g]))].slice(0, 4);
-  plan = { time, groups, equip, warmup, items };
+  plan = { time, groups, equip, warmup, items, mode };
 }
 
 function estMinutes(p) {
@@ -164,13 +214,22 @@ function lastBadge(name) {
 function renderPlan() {
   const names = settings.groups.includes("full") ? "Full body" : plan.groups.map(groupLabel).join(" + ");
   $("planSummary").innerHTML = `<strong>${names}</strong> · ~${estMinutes(plan)} min · ${plan.items.length} exercises`;
+  const stats = exerciseStats();
+  const regulars = plan.items.filter((it) => isRegular(it.ex, stats)).length;
+  const recent = Object.entries(lastTrainedByGroup()).filter(([g, t]) => plan.groups.includes(g) && daysAgo(t) <= 1).map(([g]) => groupLabel(g));
+  const notes = [];
+  if (plan.mode === "history" && regulars) notes.push(`Kept ${regulars === 1 ? "your regular main lift" : `${regulars} of your regular main lifts`} so you can keep adding weight. Accessories rotate so you don't repeat last week's. Tap <strong>Shuffle</strong> for a fresh mix.`);
+  if (plan.mode === "fresh") notes.push("Fresh mix. Go back and build again to get your regular lifts.");
+  if (recent.length) notes.push(`You trained ${recent.join(" and ").toLowerCase()} in the last day or so. Go a bit lighter if ${recent.length > 1 ? "they're" : "it's"} still sore.`);
+  $("planNote").innerHTML = notes.map((n) => `<p>${n}</p>`).join("");
+  $("planNote").classList.toggle("hidden", !notes.length);
   $("warmup").innerHTML = `<h3>Warm-up (${warmupMinutes(plan.time)} min)</h3><ul>${plan.warmup.map((w) => `<li>${w}</li>`).join("")}</ul>`;
   $("exerciseList").innerHTML = plan.items.map((it, i) => `
     <li>
       <div class="ex-num">${i + 1}</div>
       <div class="ex-body">
         <button class="ex-name" data-demo="${i}">${it.ex.name} <span class="demo-ico" aria-hidden="true">▶</span></button>
-        <div class="ex-meta">${it.sets} × ${it.ex.reps} · rest ${it.rest}s · ${groupLabel(it.ex.group)}${lastBadge(it.ex.name)}</div>
+        <div class="ex-meta">${isRegular(it.ex, stats) ? `<span class="ex-reg">regular</span> ` : ""}${it.sets} × ${it.ex.reps} · rest ${it.rest}s · ${groupLabel(it.ex.group)}${lastBadge(it.ex.name)}</div>
       </div>
       <button class="swap" data-swap="${i}" aria-label="Swap ${it.ex.name}">Swap</button>
     </li>`).join("");
@@ -183,14 +242,15 @@ $("exerciseList").addEventListener("click", (e) => {
   const i = +b.dataset.swap;
   const cur = plan.items[i].ex;
   const used = new Set(plan.items.map((it) => it.ex.name));
-  const alt = candidatesFor(cur.group, plan.equip, used)[0];
+  const alts = candidatesFor(cur.group, plan.equip, used);
+  const alt = alts.find((x) => x.type === cur.type) || alts[0];
   if (!alt) { b.textContent = "No alt"; return; }
   plan.items[i] = { ex: alt, ...setScheme(alt, plan.time) };
   renderPlan();
 });
 
 $("buildBtn").addEventListener("click", () => { buildPlan(); renderPlan(); show("plan"); });
-$("shuffleBtn").addEventListener("click", () => { buildPlan(); renderPlan(); });
+$("shuffleBtn").addEventListener("click", () => { buildPlan("fresh"); renderPlan(); });
 $("backToSetup").addEventListener("click", () => show("setup"));
 
 // ---------- weights & reps ----------
