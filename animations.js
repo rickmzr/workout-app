@@ -586,6 +586,151 @@ const DEMOS = {
     frames: [{ th: 88, sh: 88 }, { th: 124, sh: 124 }],
   },
 
+  // ----- more exercises -----
+  "Pec Deck": {
+    view: "front", base: { x: 120, y: 118, t: 180, ls: 0.35, th: 8, sh: 2 },
+    props: [{ k: "box", x: 96, y: 122, w: 48, h: 42 }],
+    frames: [{ ua: 96, fa: 180 }, { ua: -22, fa: 180 }],
+  },
+  "Incline Machine Press": {
+    base: { ...SEATED, x: 92, t: 190 }, props: [SEAT, { k: "line", p1: [80, 131], p2: [70, 66], w: 6 }, { k: "handle" }],
+    frames: [{ hr: [16, 6], eb: 1 }, { hr: [44, -30], eb: 1 }],
+  },
+  "Low-to-High Cable Fly": {
+    view: "front", base: { x: 120, y: 92, t: 180, th: 6, sh: 4 },
+    props: [{ k: "cable", from: [22, 158], to: "hand2" }, { k: "cable", from: [218, 158], to: "hand" }, { k: "handle" }, { k: "handle", at: "hand2" }],
+    frames: [{ hand: [168, 128], hand2: [72, 128] }, { hand: [140, 90], hand2: [100, 90] }],
+  },
+  "Incline Dumbbell Fly": {
+    view: "front", base: { x: 120, y: 112, t: 180, tl: 0, hl: 0, noLegs: true },
+    props: [{ k: "box", x: 104, y: 118, w: 32, h: 8 }, { k: "line", p1: [120, 126], p2: [120, FLOOR], w: 4 }, { k: "dumbbell", at: "both" }],
+    frames: [{ ua: 172, fa: 176 }, { ua: 98, fa: 104 }], dur: 1.3,
+  },
+  "Dumbbell Floor Press": {
+    base: { x: 130, y: 157, t: -90, foot: [160, FLOOR], kb: -1 }, props: [{ k: "dumbbell" }],
+    frames: [{ hand: [88, 132], eb: 1 }, { hand: [82, 103], eb: 1 }],
+  },
+  "Incline Push-Up": {
+    props: [{ k: "bench", p1: [130, 127], p2: [200, 127] }],
+    frames: [plankAt(45, { hand: [140, 124], eb: 1 }), plankAt(32, { hand: [140, 124], eb: 1 })],
+  },
+  "T-Bar Row": { base: hinge, props: [{ k: "barbell" }], frames: [{ hr: [0, 55] }, { hr: [-16, 24], eb: -1 }] },
+  "Machine Row": {
+    base: { ...SEATED, x: 92, t: 180 },
+    props: [SEAT, { k: "line", p1: [118, 70], p2: [118, 118], w: 6 }, { k: "handle" }],
+    frames: [{ hrt: [-6, 54], eb: 1 }, { hrt: [-22, 12], eb: 1 }],
+  },
+  "Assisted Pull-Up": {
+    props: [{ k: "bar", x: 128, y: 0 }, { k: "pad", at: "knee" }], floor: false,
+    frames: [{ x: 124, y: 107, t: 180, hand: [128, 0], eb: 1, th: 12, sh: -70 }, { x: 122, y: 66, t: 180, hand: [128, 0], eb: 1, th: 12, sh: -70 }], dur: 1.3,
+  },
+  "Renegade Row": {
+    props: [{ k: "dumbbell", at: "both" }],
+    frames: [plankAt(25.7, { hand: [150, FLOOR], eb: -1 }), plankAt(25.7, { hand: [138, 128], eb: 1, hand2: [150, FLOOR], eb2: -1 })],
+  },
+  "Door Frame Row": {
+    base: { ank: [130, FLOOR], ft: 90, hand: [146, 62], eb: -1 }, props: [{ k: "line", p1: [150, 0], p2: [150, FLOOR], w: 5 }],
+    frames: [{ t: 196, th: 16, sh: 16 }, { t: 186, th: 6, sh: 6 }],
+  },
+  "Reverse Pec Deck": {
+    view: "front", base: { x: 120, y: 118, t: 180, ls: 0.35, th: 8, sh: 2 },
+    props: [{ k: "box", x: 96, y: 122, w: 48, h: 42 }],
+    frames: [{ ua: 20, fa: 16 }, { ua: 90, fa: 90 }],
+  },
+  "Landmine Press": {
+    base: { ...STAND, ank: [116, FLOOR] }, props: [{ k: "handle" }, { k: "cable", from: [30, 160], to: "hand" }],
+    frames: [{ hr: [14, 6], eb: 1 }, { hr: [44, -30], eb: 1 }],
+  },
+  "Dumbbell Front Raise": { base: STAND, props: [{ k: "dumbbell" }], frames: [{ ua: 4, fa: 4 }, { ua: 92, fa: 92 }] },
+  "Dumbbell Upright Row": {
+    view: "front", base: { x: 120, y: 92, t: 180 }, props: [{ k: "dumbbell", at: "both" }],
+    frames: [{ hand: [126, 140], hand2: [114, 140], eb: -1, eb2: -1 }, { hand: [126, 72], hand2: [114, 72], eb: -1, eb2: -1 }],
+  },
+  "Decline Pike Push-Up": {
+    props: [{ k: "box", x: 30, y: 128, w: 44, h: 36 }],
+    frames: [{ x: 98, y: 84, t: 40, foot: [62, 128], kb: 1, hand: [168, FLOOR], eb: -1 }, { x: 112, y: 82, t: 24, foot: [62, 128], kb: 1, hand: [168, FLOOR], eb: -1 }],
+  },
+  "Preacher Curl": {
+    base: { ...SEATED, t: 172, ua: 48 },
+    props: [SEAT, { k: "line", p1: [104, 92], p2: [132, 118], w: 6 }, { k: "barbell", r: 9 }],
+    frames: [{ fa: 70 }, { fa: 176 }],
+  },
+  "Overhead Cable Tricep Extension": {
+    base: { ...STAND, t: 168, ua: 150 }, props: [{ k: "cable", from: [30, 40], to: "hand" }, { k: "handle" }],
+    frames: [{ fa: -10 }, { fa: 150 }],
+  },
+  "Incline Dumbbell Curl": {
+    base: { x: 150, y: 118, t: -125, foot: [186, FLOOR], kb: -1, ua: -6 },
+    props: [{ k: "bench", p1: [158, 129], p2: [106, 94] }, { k: "line", p1: [158, 129], p2: [182, 129], w: 6 }, { k: "dumbbell" }],
+    frames: [{ fa: -4 }, { fa: 140 }],
+  },
+  "Concentration Curl": {
+    base: { ...SEATED, t: 150, ua: 18 }, props: [SEAT, { k: "dumbbell" }],
+    frames: [{ fa: 14 }, { fa: 160 }],
+  },
+  "Dumbbell Tricep Kickback": {
+    base: { ank: [104, FLOOR], t: 104, th: 12, sh: -8, hand2: [170, 128], eb2: -1, ua: -76 },
+    props: [{ k: "bench", p1: [150, 131], p2: [214, 131] }, { k: "dumbbell" }],
+    frames: [{ fa: 4 }, { fa: -80 }],
+  },
+  "Bodyweight Tricep Extension": {
+    props: [{ k: "bench", p1: [130, 127], p2: [200, 127] }],
+    frames: [plankAt(45, { hand: [146, 124], eb: -1 }), plankAt(30, { hand: [146, 124], eb: -1 })],
+  },
+  "Hack Squat": {
+    base: { armRel: true, ua: -25, fa: 175 }, props: [{ k: "pad", at: "hand" }],
+    frames: [{ ...STAND, t: 166, armRel: true, ua: -25, fa: 175 }, { ...squatDeep, t: 150, armRel: true, ua: -25, fa: 175 }], dur: 1.3,
+  },
+  "Front Squat": {
+    props: [{ k: "barbell", r: 11 }],
+    frames: [{ ...STAND, ua: 0, fa: 0, hr: [12, 2], eb: -1 }, { ...squatDeep, t: 152, ua: 0, fa: 0, hrt: [2, 14], eb: -1 }], dur: 1.3,
+  },
+  "Seated Leg Curl": {
+    base: { x: 100, y: 116, t: 182, th: 90, ua: 10, fa: 40 },
+    props: [{ k: "box", x: 76, y: 121, w: 46, h: 43 }, { k: "line", p1: [80, 121], p2: [76, 60], w: 6 }, { k: "pad", at: "ank" }, { k: "pad", at: "knee" }],
+    frames: [{ sh: 84 }, { sh: -16 }],
+  },
+  "Seated Calf Raise": {
+    base: { t: 180, th: 90, sh: 0, toe: [150, 150], ua: 10, fa: 70 },
+    props: [{ k: "box", x: 144, y: 150, w: 36, h: 14 }, { k: "pad", at: "knee" }],
+    frames: [{ ft: 108 }, { ft: 52 }], dur: 0.8,
+  },
+  "Dumbbell Calf Raise": {
+    base: { t: 180, th: 0, sh: 0, toe: [138, 150], ua: 0, fa: 0 }, props: [{ k: "box", x: 132, y: 150, w: 40, h: 14 }, { k: "dumbbell" }],
+    frames: [{ ft: 104 }, { ft: 48 }], dur: 0.8,
+  },
+  "Lateral Lunge": {
+    view: "front", base: { ua: 4, fa: 60, ua2: 4, fa2: 60 },
+    frames: [{ x: 120, y: 103, t: 180, th: 32, sh: 32, th2: 32, sh2: 32 }, { x: 142, y: 123, t: 172, th: 75.7, sh: -31.3, th2: 56.7, sh2: 56.7 }],
+  },
+  "Split Squat": {
+    base: { t: 180, ank: [150, FLOOR], ua: 0, fa: 0, foot2: [68, 155], kb2: -1, ft2: 70 },
+    frames: [{ th: 66, sh: -4 }, { th: 90, sh: 0 }],
+  },
+  "Ab Wheel Rollout": {
+    props: [{ k: "barbell", r: 8 }],
+    frames: [{ x: 100, y: 124, t: 128, th: 0, sh: -90, ft: -170, hand: [146, 154], eb: 1 }, { x: 128, y: 137, t: 98, th: -40, sh: -90, ft: -170, hand: [218, 154], eb: 1 }], dur: 1.4,
+  },
+  "Cable Woodchopper": {
+    view: "front", base: { x: 120, y: 92, t: 180, th: 12, sh: 12, th2: 12, sh2: 12 },
+    props: [{ k: "cable", from: [222, 0], to: "hand" }, { k: "handle" }],
+    frames: [{ hand: [170, 24], hand2: [160, 30] }, { hand: [102, 84], hand2: [94, 90] }],
+  },
+  "Decline Sit-Up": {
+    base: { x: 132, y: 116, th: 150, sh: 70, ft: 100, hrt: [-16, 10], eb: 1 },
+    props: [{ k: "bench", p1: [60, 150], p2: [150, 112] }, { k: "pad", at: "ank" }],
+    frames: [{ t: -68 }, { t: 168 }], dur: 1.2,
+  },
+  "Dumbbell Weighted Crunch": {
+    base: { x: 132, y: 157, foot: [164, FLOOR], kb: -1, hrt: [-16, 12], eb: 1 }, props: [{ k: "dumbbell" }],
+    frames: [{ t: -90 }, { t: -124 }],
+  },
+  "Hollow Body Hold": { hold: true, frames: [{ x: 120, y: 157, t: -100, ua: -102, fa: -102, th: 102, sh: 102, ft: 180 }] },
+  "Reverse Crunch": {
+    base: { ua: 90, fa: 90 },
+    frames: [{ x: 132, y: 158, t: -90, th: 140, sh: 50 }, { x: 128, y: 150, t: -80, th: 170, sh: 95 }],
+  },
+
   // ----- core -----
   "Cable Crunch": {
     base: { x: 110, y: 128, th: 0, sh: -90, ft: -170, hrt: [10, 10], eb: 1 },

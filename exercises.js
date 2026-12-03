@@ -16,6 +16,12 @@ const EXERCISES = [
   { name: "Decline Push-Up", group: "chest", equip: "body", type: "compound", reps: "8-15", cue: "Feet on a bench, core tight." },
   { name: "Wide Push-Up", group: "chest", equip: "body", type: "compound", reps: "10-20", cue: "Hands wider than shoulders, slow down." },
   { name: "Dips (Chest Lean)", group: "chest", equip: "body", type: "compound", reps: "6-12", cue: "Lean forward, elbows slightly flared." },
+  { name: "Pec Deck", group: "chest", equip: "gym", type: "isolation", reps: "10-15", cue: "Elbows soft, squeeze pads together." },
+  { name: "Incline Machine Press", group: "chest", equip: "gym", type: "compound", reps: "8-12", cue: "Shoulder blades back, press up and in." },
+  { name: "Low-to-High Cable Fly", group: "chest", equip: "gym", type: "isolation", reps: "12-15", cue: "Sweep from hips to chin height." },
+  { name: "Incline Dumbbell Fly", group: "chest", equip: "dumbbell", type: "isolation", reps: "10-15", cue: "Bench at 30°, wide arc, stretch at the bottom." },
+  { name: "Dumbbell Floor Press", group: "chest", equip: "dumbbell", type: "compound", reps: "8-12", cue: "Pause when elbows touch the floor." },
+  { name: "Incline Push-Up", group: "chest", equip: "body", type: "compound", reps: "10-20", cue: "Hands on a bench, body in a straight line." },
 
   // ---------- BACK ----------
   { name: "Lat Pulldown", group: "back", equip: "gym", type: "compound", reps: "8-12", cue: "Pull elbows down to your ribs." },
@@ -29,6 +35,11 @@ const EXERCISES = [
   { name: "Pull-Up", group: "back", equip: "body", type: "compound", reps: "5-12", cue: "Full hang, chin over bar." },
   { name: "Inverted Row", group: "back", equip: "body", type: "compound", reps: "8-15", cue: "Body rigid, pull chest to the bar." },
   { name: "Superman Hold", group: "back", equip: "body", type: "isolation", reps: "30s", cue: "Lift arms & legs, squeeze glutes." },
+  { name: "T-Bar Row", group: "back", equip: "gym", type: "compound", reps: "8-12", cue: "Chest up, pull handles to your stomach." },
+  { name: "Machine Row", group: "back", equip: "gym", type: "compound", reps: "8-12", cue: "Chest on the pad, squeeze shoulder blades." },
+  { name: "Assisted Pull-Up", group: "back", equip: "gym", type: "compound", reps: "6-12", cue: "Knees on the pad, chin over the bar." },
+  { name: "Renegade Row", group: "back", equip: "dumbbell", type: "compound", reps: "8/side", cue: "Hold a plank, row without twisting hips." },
+  { name: "Door Frame Row", group: "back", equip: "body", type: "compound", reps: "10-15", cue: "Lean back, pull chest to the frame." },
 
   // ---------- SHOULDERS ----------
   { name: "Overhead Barbell Press", group: "shoulders", equip: "gym", type: "compound", reps: "6-10", cue: "Glutes tight, bar path straight up." },
@@ -42,6 +53,11 @@ const EXERCISES = [
   { name: "Pike Push-Up", group: "shoulders", equip: "body", type: "compound", reps: "8-12", cue: "Hips high, head toward floor." },
   { name: "Plank Shoulder Taps", group: "shoulders", equip: "body", type: "isolation", reps: "20", cue: "Hips still, tap opposite shoulder." },
   { name: "Arm Circles", group: "shoulders", equip: "body", type: "isolation", reps: "30s", cue: "Small to big circles, both ways." },
+  { name: "Reverse Pec Deck", group: "shoulders", equip: "gym", type: "isolation", reps: "12-15", cue: "Face the pad, sweep arms back wide." },
+  { name: "Landmine Press", group: "shoulders", equip: "gym", type: "compound", reps: "8-12/arm", cue: "Press up and forward, ribs down." },
+  { name: "Dumbbell Front Raise", group: "shoulders", equip: "dumbbell", type: "isolation", reps: "10-15", cue: "Raise to shoulder height, no swinging." },
+  { name: "Dumbbell Upright Row", group: "shoulders", equip: "dumbbell", type: "compound", reps: "10-12", cue: "Lead with the elbows, stop at chest height." },
+  { name: "Decline Pike Push-Up", group: "shoulders", equip: "body", type: "compound", reps: "6-12", cue: "Feet on a bench, head between hands." },
 
   // ---------- ARMS ----------
   { name: "EZ-Bar Curl", group: "arms", equip: "gym", type: "isolation", reps: "8-12", cue: "Elbows pinned to sides." },
@@ -55,6 +71,12 @@ const EXERCISES = [
   { name: "Diamond Push-Up", group: "arms", equip: "body", type: "compound", reps: "8-15", cue: "Hands together under chest." },
   { name: "Bench Dips", group: "arms", equip: "body", type: "compound", reps: "10-15", cue: "Back close to bench, 90° at elbow." },
   { name: "Chin-Up", group: "arms", equip: "body", type: "compound", reps: "5-12", cue: "Palms facing you, squeeze biceps." },
+  { name: "Preacher Curl", group: "arms", equip: "gym", type: "isolation", reps: "10-12", cue: "Upper arms flat on the pad, full stretch." },
+  { name: "Overhead Cable Tricep Extension", group: "arms", equip: "gym", type: "isolation", reps: "10-15", cue: "Face away from cable, elbows by your head." },
+  { name: "Incline Dumbbell Curl", group: "arms", equip: "dumbbell", type: "isolation", reps: "10-12", cue: "Arms hang behind you, curl without swinging." },
+  { name: "Concentration Curl", group: "arms", equip: "dumbbell", type: "isolation", reps: "10-12", cue: "Elbow on inner thigh, squeeze at the top." },
+  { name: "Dumbbell Tricep Kickback", group: "arms", equip: "dumbbell", type: "isolation", reps: "12-15", cue: "Upper arm still, straighten fully." },
+  { name: "Bodyweight Tricep Extension", group: "arms", equip: "body", type: "isolation", reps: "8-15", cue: "Hands on a bench, bend only the elbows." },
 
   // ---------- LEGS ----------
   { name: "Barbell Back Squat", group: "legs", equip: "gym", type: "compound", reps: "5-8", cue: "Brace, knees track over toes." },
@@ -71,6 +93,13 @@ const EXERCISES = [
   { name: "Reverse Lunge", group: "legs", equip: "body", type: "compound", reps: "10/leg", cue: "Step back, front shin vertical." },
   { name: "Wall Sit", group: "legs", equip: "body", type: "isolation", reps: "45s", cue: "Thighs parallel, back flat on wall." },
   { name: "Single-Leg Calf Raise", group: "legs", equip: "body", type: "isolation", reps: "15/leg", cue: "Use a step for full range." },
+  { name: "Hack Squat", group: "legs", equip: "gym", type: "compound", reps: "8-12", cue: "Back flat on the pad, knees over toes." },
+  { name: "Front Squat", group: "legs", equip: "gym", type: "compound", reps: "5-8", cue: "Elbows high, torso upright." },
+  { name: "Seated Leg Curl", group: "legs", equip: "gym", type: "isolation", reps: "10-15", cue: "Thigh pad snug, curl heels under." },
+  { name: "Seated Calf Raise", group: "legs", equip: "gym", type: "isolation", reps: "12-20", cue: "Full stretch, pause at the top." },
+  { name: "Dumbbell Calf Raise", group: "legs", equip: "dumbbell", type: "isolation", reps: "12-20", cue: "Hold DBs at sides, rise all the way up." },
+  { name: "Lateral Lunge", group: "legs", equip: "body", type: "compound", reps: "10/side", cue: "Sit back into one hip, other leg straight." },
+  { name: "Split Squat", group: "legs", equip: "body", type: "compound", reps: "10/leg", cue: "Stay in place, back knee toward floor." },
 
   // ---------- GLUTES ----------
   { name: "Barbell Hip Thrust", group: "glutes", equip: "gym", type: "compound", reps: "8-12", cue: "Chin tucked, squeeze hard at top." },
@@ -105,6 +134,12 @@ const EXERCISES = [
   { name: "Leg Raise", group: "core", equip: "body", type: "isolation", reps: "10-15", cue: "Lower back pressed down." },
   { name: "Mountain Climbers", group: "core", equip: "body", type: "compound", reps: "30s", cue: "Hips low, drive knees fast." },
   { name: "Dead Bug", group: "core", equip: "body", type: "isolation", reps: "10/side", cue: "Opposite arm & leg, slow." },
+  { name: "Ab Wheel Rollout", group: "core", equip: "gym", type: "isolation", reps: "8-12", cue: "Ribs down, roll out only as far as you control." },
+  { name: "Cable Woodchopper", group: "core", equip: "gym", type: "isolation", reps: "10/side", cue: "Rotate from the torso, arms long." },
+  { name: "Decline Sit-Up", group: "core", equip: "gym", type: "isolation", reps: "10-15", cue: "Curl up one vertebra at a time." },
+  { name: "Dumbbell Weighted Crunch", group: "core", equip: "dumbbell", type: "isolation", reps: "12-15", cue: "DB on chest, lift shoulder blades." },
+  { name: "Hollow Body Hold", group: "core", equip: "body", type: "isolation", reps: "30s", cue: "Low back down, arms and legs long." },
+  { name: "Reverse Crunch", group: "core", equip: "body", type: "isolation", reps: "12-15", cue: "Curl hips off the floor, lower slowly." },
 ];
 
 const WARMUPS = {
