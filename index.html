@@ -72,7 +72,10 @@
       <div id="activeCard" class="card active-card">
         <div class="muted small-caps" id="activeGroup"></div>
         <h2 id="activeName"></h2>
-        <button id="formBtn" class="form-btn">▶ How to do it</button>
+        <div class="ex-actions">
+          <button id="formBtn" class="form-btn">▶ How to do it</button>
+          <button id="changeBtn" class="form-btn change-btn">⇄ Change exercise</button>
+        </div>
         <p id="activeCue" class="cue"></p>
         <div class="target">Target: <span id="activeReps"></span></div>
 
@@ -199,6 +202,29 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- CHANGE EXERCISE SHEET -->
+  <div id="changeSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="changeTitle">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <div class="muted small-caps">Change exercise</div>
+          <h2 id="changeTitle"></h2>
+        </div>
+        <button id="changeClose" class="ghost small" aria-label="Close">✕</button>
+      </div>
+      <label id="changeDone" class="change-done hidden"><input id="moveDone" type="checkbox"> <span id="moveDoneText"></span></label>
+      <h3 class="section-label">Different machine or variation</h3>
+      <form id="customForm" class="custom-form">
+        <input id="customName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="e.g. Converging Lat Pulldown" aria-label="Name of the exercise you're doing instead">
+        <button type="submit" class="primary">Use</button>
+      </form>
+      <p class="hint tiny">Keeps the same sets, reps and rest, and tracks it as its own lift in Progress.</p>
+      <div id="customList"></div>
+      <h3 class="section-label">Similar exercises</h3>
+      <div id="altList" class="alt-list"></div>
+    </div>
+  </div>
 
   <!-- FORM DEMO SHEET -->
   <div id="formSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="formTitle">

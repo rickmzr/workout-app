@@ -112,6 +112,10 @@ function setScheme(ex, time) {
 const itemSeconds = (it) => it.sets * WORK_SEC + (it.sets - 1) * it.rest + TRANSITION_SEC;
 const warmupMinutes = (time) => (time <= 15 ? 3 : 5);
 
+// ---------- exercise lookup (built-in + your own variations) ----------
+const customExercises = () => store.get("customExercises", []);
+const findExercise = (name) => EXERCISES.find((e) => e.name === name) || customExercises().find((e) => e.name === name);
+
 // ---------- what your history says ----------
 const DAY_MS = 86400000;
 const REGULAR_DAYS = 28;   // a main lift done in the last 4 weeks is one of your "regulars"
@@ -130,7 +134,7 @@ function exerciseStats() {
 const isRegular = (ex, stats) => ex.type === "compound" && (stats.get(ex.name)?.recent ?? 0) > 0;
 // last time each body part was trained, from the exercises logged (so full-body days count too)
 function lastTrainedByGroup() {
-  const byName = new Map(EXERCISES.map((x) => [x.name, x.group])), out = {};
+  const byName = new Map([...EXERCISES, ...customExercises()].map((x) => [x.name, x.group])), out = {};
   for (const h of store.get("history", [])) for (const e of histExercises(h)) {
     const g = byName.get(e.name);
     if (g && !(out[g] >= h.date)) out[g] = h.date;
@@ -198,7 +202,7 @@ function estMinutes(p) {
 }
 
 function lastBadge(name) {
-  const ex = EXERCISES.find((e) => e.name === name);
+  const ex = findExercise(name);
   const sug = ex && suggestFor(ex, settings.unit);
   if (sug?.w != null && sug.kind !== "same") return ` · <span class="ex-last">next ${sug.w} ${settings.unit} ${sug.kind === "up" ? "↑" : "↓"}</span>`;
   const l = lastLog(name); if (!l) return "";
@@ -444,22 +448,24 @@ function saveSession() { store.set("session", session); scheduleRestAlert(); }
 function ensureWeights() {
   session.unit ??= settings.unit;
   session.weights ??= session.plan.items.map(() => []);
-  session.curWeight ??= session.plan.items.map((it) => {
-    const sug = suggestFor(it.ex, session.unit);
-    if (sug?.w != null) return sug.w;
-    const last = lastLog(it.ex.name);
-    const w = last ? [...last.sets].reverse().find((x) => x != null) : null;
-    return w ?? "";
-  });
+  session.curWeight ??= session.plan.items.map((it) => startWeight(it.ex) ?? "");
   session.reps ??= session.plan.items.map(() => []);
-  session.curReps ??= session.plan.items.map((it) => {
-    if (isTimed(it.ex.reps)) return "";
-    const sug = suggestFor(it.ex, session.unit);
-    if (sug?.reps != null) return sug.reps;
-    const last = lastLog(it.ex.name);
-    const r = last?.reps ? [...last.reps].reverse().find((x) => x != null) : null;
-    return r ?? firstNum(it.ex.reps) ?? "";
-  });
+  session.curReps ??= session.plan.items.map((it) => startReps(it.ex));
+}
+// starting weight for an exercise: the suggestion, else the last weight you used (null if never done)
+function startWeight(ex) {
+  const sug = suggestFor(ex, session.unit);
+  if (sug?.w != null) return sug.w;
+  const last = lastLog(ex.name);
+  return last ? [...last.sets].reverse().find((x) => x != null) ?? null : null;
+}
+function startReps(ex) {
+  if (isTimed(ex.reps)) return "";
+  const sug = suggestFor(ex, session.unit);
+  if (sug?.reps != null) return sug.reps;
+  const last = lastLog(ex.name);
+  const r = last?.reps ? [...last.reps].reverse().find((x) => x != null) : null;
+  return r ?? firstNum(ex.reps) ?? "";
 }
 
 function enterActive() {
@@ -613,7 +619,8 @@ function openForm(ex) {
   $("formTarget").textContent = isTimed(ex.reps) ? `Target: ${ex.reps} hold` : `Target: ${ex.reps} reps`;
   $("formVideo").href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + " proper form")}`;
   $("formSheet").classList.remove("hidden");
-  stopDemo(); stopDemo = playDemo($("formAnim"), ex.name);
+  if (ex.base) $("formCue").textContent = `${ex.cue} (Demo shows ${ex.base}, the closest standard move.)`;
+  stopDemo(); stopDemo = playDemo($("formAnim"), ex.base || ex.name);
   $("formClose").focus();
 }
 function closeForm() {
@@ -622,6 +629,95 @@ function closeForm() {
   formReturnFocus?.focus?.();
 }
 $("formBtn").addEventListener("click", () => openForm(session.plan.items[session.idx].ex));
+
+// ---------- change exercise mid-workout ----------
+const EQUIP_LABEL = { gym: "Machine / barbell", dumbbell: "Dumbbells", body: "Bodyweight" };
+let changeReturnFocus = null;
+// rough "same movement" score from the names: pulldown ~ pull-up, press ~ press, row ~ row
+const stems = (n) => new Set(n.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !["dumbbell", "barbell", "cable", "machine", "seated"].includes(w)).map((w) => w.slice(0, 4)));
+const likeness = (a, b) => { const sb = stems(b.base || b.name); return [...stems(a.name)].filter((w) => sb.has(w)).length; };
+function openChange() {
+  changeReturnFocus = document.activeElement;
+  const k = session.idx, it = session.plan.items[k], done = session.setsDone[k];
+  $("changeTitle").textContent = `Instead of ${it.ex.name}`;
+  // finished sets: keep them under the old name, or move them over (always moved if the exercise is finished)
+  const all = done >= it.sets;
+  $("changeDone").classList.toggle("hidden", done === 0);
+  $("moveDone").checked = all; $("moveDone").disabled = all;
+  $("moveDoneText").textContent = all
+    ? `Your ${plural(done, "finished set")} will be relabeled as the new exercise.`
+    : `Also move my ${plural(done, "finished set")} to the new exercise (leave unticked to keep ${done === 1 ? "it" : "them"} as ${it.ex.name})`;
+  $("customName").value = "";
+  const inPlan = new Set(session.plan.items.map((x) => x.ex.name));
+  const mine = customExercises().filter((c) => c.group === it.ex.group && !inPlan.has(c.name));
+  $("customList").innerHTML = mine.length ? `<h3 class="section-label">Your variations</h3><div class="alt-list">${mine.map((c) => `
+    <div class="alt-row"><button class="alt" data-pick="${encodeURIComponent(c.name)}"><span>${esc(c.name)}</span><small>like ${esc(c.base)}</small></button>
+    <button class="ghost small alt-del" data-del="${encodeURIComponent(c.name)}" aria-label="Remove ${esc(c.name)} from this list">✕</button></div>`).join("")}</div>` : "";
+  // same body part, same kind of move first (main lift for main lift), any equipment since the gym may be busy
+  const alts = EXERCISES.filter((x) => x.group === it.ex.group && !inPlan.has(x.name))
+    .sort((a, b) => (a.type !== it.ex.type) - (b.type !== it.ex.type) || likeness(b, it.ex) - likeness(a, it.ex) || (a.equip !== it.ex.equip) - (b.equip !== it.ex.equip));
+  $("altList").innerHTML = alts.map((x) => `<button class="alt" data-pick="${encodeURIComponent(x.name)}"><span>${esc(x.name)}</span>
+    <small>${EQUIP_LABEL[x.equip]} · ${x.type === "compound" ? "main lift" : "accessory"}${lastLog(x.name) ? " · done before" : ""}</small></button>`).join("")
+    || `<p class="muted">No other exercises for this body part.</p>`;
+  $("changeSheet").classList.remove("hidden");
+  $("changeClose").focus();
+}
+function closeChange() { $("changeSheet").classList.add("hidden"); changeReturnFocus?.focus?.(); }
+function changeExercise(ex) {
+  const k = session.idx, it = session.plan.items[k], done = session.setsDone[k];
+  const carryW = session.curWeight[k];
+  const fresh = { ex, sets: it.sets, rest: setScheme(ex, session.plan.time).rest };
+  const w0 = startWeight(ex);
+  const curW = w0 ?? (ex.equip === it.ex.equip ? carryW : "");   // never done: start from what you had typed
+  const arrays = ["weights", "reps", "curWeight", "curReps", "setsDone"];
+  session.prShown ??= [];
+  if (done === 0 || $("moveDone").checked) {
+    // replace in place (finished sets, if any, come along)
+    session.plan.items[k] = fresh;
+    if (done === 0) { session.weights[k] = []; session.reps[k] = []; }
+    session.curWeight[k] = curW; session.curReps[k] = startReps(ex); session.prShown[k] = false;
+  } else {
+    // keep the finished sets under the old exercise, the new one gets the sets that are left
+    fresh.sets = it.sets - done; it.sets = done;
+    session.plan.items.splice(k + 1, 0, fresh);
+    const init = { weights: [], reps: [], curWeight: curW, curReps: startReps(ex), setsDone: 0 };
+    for (const a of arrays) session[a].splice(k + 1, 0, init[a]);
+    session.prShown.splice(k + 1, 0, false);
+    session.idx = k + 1;
+  }
+  saveSession(); closeChange(); renderActive();
+  showToast(`⇄ Switched to <span>${esc(ex.name)}</span>`);
+}
+$("changeBtn").addEventListener("click", openChange);
+$("changeClose").addEventListener("click", closeChange);
+$("changeSheet").addEventListener("click", (e) => {
+  if (e.target.id === "changeSheet") return closeChange();
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    const n = decodeURIComponent(del.dataset.del);
+    store.set("customExercises", customExercises().filter((c) => c.name !== n));
+    return openChange();
+  }
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  const ex = findExercise(decodeURIComponent(b.dataset.pick));
+  if (ex) changeExercise(ex);
+});
+$("customForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("customName").value.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!name) { $("customName").focus(); return; }
+  const cur = session.plan.items[session.idx].ex;
+  const all = [...EXERCISES, ...customExercises()];
+  let ex = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (!ex) {
+    // a variation of the current move: same body part, rep target and form tips, its own progress
+    ex = { name, group: cur.group, equip: cur.equip, type: cur.type, reps: cur.reps, cue: cur.cue, base: cur.base || cur.name };
+    store.set("customExercises", [ex, ...customExercises()].slice(0, 100));
+  }
+  if (ex.name === cur.name) { closeChange(); return; }
+  changeExercise(ex);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("changeSheet").classList.contains("hidden")) closeChange(); });
 $("formClose").addEventListener("click", closeForm);
 $("formSheet").addEventListener("click", (e) => { if (e.target.id === "formSheet") closeForm(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("formSheet").classList.contains("hidden")) closeForm(); });
