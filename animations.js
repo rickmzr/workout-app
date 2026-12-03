@@ -539,6 +539,53 @@ const DEMOS = {
     frames: [{ th: 0, sh: -90, ft: -170 }, { th: -102, sh: 172, ft: -90 }],
   },
 
+  "Hip Thrust Machine": {
+    base: { foot: [158, FLOOR], kb: -1, ua: -95, fa: -40 },
+    props: [{ k: "bench", p1: [26, 123], p2: [74, 123] }, { k: "pad", at: "hip" }, { k: "line", p1: [30, 70], p2: [30, FLOOR], w: 4 }],
+    frames: [{ x: 108, y: 148, t: -126 }, { x: 122, y: 118, t: -90 }],
+  },
+  "Barbell Romanian Deadlift": {
+    props: [{ k: "barbell" }],
+    frames: [{ ...STAND, ank: [122, FLOOR], ua: 4, fa: 4 }, { ank: [122, FLOOR], t: 104, th: 12, sh: -8, ua: 4, fa: 4 }], dur: 1.3,
+  },
+  "Cable Pull-Through": {
+    base: { ank: [140, FLOOR], eb: 1 },
+    props: [{ k: "cable", from: [40, 150], to: "hand" }, { k: "handle" }],
+    frames: [{ t: 128, th: 16, sh: -12, hr: [-6, 54] }, { t: 178, th: 0, sh: 0, hr: [6, 53] }], dur: 1.2,
+  },
+  "45° Back Extension": {
+    base: { ank: [70, 150], th: -45, sh: -45, ft: 45, hrt: [-24, 10], eb: -1 },
+    props: [{ k: "line", p1: [108, 116], p2: [130, 94], w: 7 }, { k: "line", p1: [119, 105], p2: [96, FLOOR], w: 3 }, { k: "line", p1: [62, 150], p2: [80, 132], w: 5 }],
+    frames: [{ t: 40 }, { t: 135 }], dur: 1.2,
+  },
+  "Cable Hip Abduction": {
+    view: "front", base: { x: 120, y: 92, t: 180, th2: 2, sh2: 0, ua: 14, fa: 6, ua2: 10, fa2: 4 },
+    props: [{ k: "cable", from: [40, 160], to: "ank" }],
+    frames: [{ th: 3, sh: 3 }, { th: 38, sh: 38 }],
+  },
+  "Dumbbell Sumo Squat": {
+    view: "front", base: { x: 120, ua: -14, fa: -6 },
+    props: [{ k: "dumbbell", at: "mid" }],
+    frames: [{ y: 103, t: 180, th: 32, sh: 32 }, { y: 117, t: 180, th: 72, sh: 8 }],
+  },
+  "Dumbbell Single-Leg RDL": {
+    props: [{ k: "dumbbell" }],
+    frames: [{ ...STAND, ank: [122, FLOOR], th2: 0, sh2: 0 }, { ank: [122, FLOOR], t: 100, th: 8, sh: -4, ua: 0, fa: 0, th2: -78, sh2: -78, ft2: -170 }], dur: 1.3,
+  },
+  "Dumbbell Glute Bridge": {
+    base: { ...glBridgeBase, hand: [100, 162] }, props: [{ k: "dumbbell", at: "hip", flat: true }],
+    frames: [{ x: 112, y: 158, t: -90 }, { x: 110, y: 128, t: -58 }],
+  },
+  "Single-Leg Hip Thrust": {
+    base: { foot: [158, FLOOR], kb: -1, ua: -95, fa: -40 },
+    props: [{ k: "bench", p1: [26, 123], p2: [74, 123] }],
+    frames: [{ x: 108, y: 148, t: -126, th2: 78, sh2: 78 }, { x: 122, y: 118, t: -90, th2: 90, sh2: 90 }],
+  },
+  "Side-Lying Leg Raise": {
+    base: { x: 130, y: 157, t: -90, hd: -10, hand: [124, 150], eb: -1, hand2: [62, 160], eb2: 1, th2: 90, sh2: 90, ft2: 180, ft: 180 },
+    frames: [{ th: 88, sh: 88 }, { th: 124, sh: 124 }],
+  },
+
   // ----- core -----
   "Cable Crunch": {
     base: { x: 110, y: 128, th: 0, sh: -90, ft: -170, hrt: [10, 10], eb: 1 },

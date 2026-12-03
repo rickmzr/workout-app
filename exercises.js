@@ -81,6 +81,16 @@ const EXERCISES = [
   { name: "Glute Bridge", group: "glutes", equip: "body", type: "compound", reps: "15-20", cue: "Ribs down, pause at the top." },
   { name: "Single-Leg Glute Bridge", group: "glutes", equip: "body", type: "compound", reps: "10/leg", cue: "Keep hips level." },
   { name: "Donkey Kick", group: "glutes", equip: "body", type: "isolation", reps: "15/leg", cue: "Knee bent 90°, push heel to ceiling." },
+  { name: "Hip Thrust Machine", group: "glutes", equip: "gym", type: "compound", reps: "8-12", cue: "Pad on hips, ribs down, squeeze at the top." },
+  { name: "Barbell Romanian Deadlift", group: "glutes", equip: "gym", type: "compound", reps: "6-10", cue: "Soft knees, bar close to legs, hips back." },
+  { name: "Cable Pull-Through", group: "glutes", equip: "gym", type: "compound", reps: "12-15", cue: "Face away from the cable, hinge, snap hips forward." },
+  { name: "45° Back Extension", group: "glutes", equip: "gym", type: "isolation", reps: "10-15", cue: "Round upper back slightly, drive with glutes." },
+  { name: "Cable Hip Abduction", group: "glutes", equip: "gym", type: "isolation", reps: "12-15/leg", cue: "Cuff on ankle, sweep leg out, don't lean." },
+  { name: "Dumbbell Sumo Squat", group: "glutes", equip: "dumbbell", type: "compound", reps: "10-15", cue: "Wide stance, toes out, knees follow toes." },
+  { name: "Dumbbell Single-Leg RDL", group: "glutes", equip: "dumbbell", type: "compound", reps: "8/leg", cue: "Hips square, back leg in line with torso." },
+  { name: "Dumbbell Glute Bridge", group: "glutes", equip: "dumbbell", type: "compound", reps: "12-15", cue: "DB on hips, drive through heels, pause." },
+  { name: "Single-Leg Hip Thrust", group: "glutes", equip: "body", type: "compound", reps: "10/leg", cue: "Upper back on bench, one foot planted." },
+  { name: "Side-Lying Leg Raise", group: "glutes", equip: "body", type: "isolation", reps: "15/leg", cue: "Toes slightly down, lift from the hip." },
 
   // ---------- CORE ----------
   { name: "Cable Crunch", group: "core", equip: "gym", type: "isolation", reps: "12-15", cue: "Curl ribs toward hips." },
