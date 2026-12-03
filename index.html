@@ -14,6 +14,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/" } }</script>
 </head>
 <body>
   <header class="topbar">
@@ -236,7 +237,12 @@
         </div>
         <button id="formClose" class="ghost small" aria-label="Close">✕</button>
       </div>
+      <div id="formView" class="segmented form-view hidden" role="radiogroup" aria-label="Demo style"></div>
       <div id="formAnim" class="form-anim"></div>
+      <p id="formLegend" class="form-legend hidden">
+        <span><i class="dot main"></i>Main muscles</span><span><i class="dot also"></i>Also working</span><span class="muted">Drag to turn</span>
+        <button id="formPlay" class="ghost small hidden">▶ Play</button>
+      </p>
       <p id="formCue" class="form-cue"></p>
       <p id="formTarget" class="muted"></p>
       <a id="formVideo" class="video-link" target="_blank" rel="noopener">Watch a video ↗</a>

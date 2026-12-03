@@ -30,7 +30,8 @@ const store = {
 };
 
 // ---------- state ----------
-const settings = store.get("settings", { time: 30, groups: [], equip: "gym" });
+const settings = { time: 30, groups: [], equip: "gym", ...store.get("settings", {}) };
+if (!Array.isArray(settings.groups)) settings.groups = [];
 settings.unit ??= "lb";
 settings.theme ??= "auto";
 
@@ -613,10 +614,43 @@ function openForm(ex) {
   $("formVideo").href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + " proper form")}`;
   $("formSheet").classList.remove("hidden");
   if (ex.base) $("formCue").textContent = `${ex.cue} (Demo shows ${ex.base}, the closest standard move.)`;
-  stopDemo(); stopDemo = playDemo($("formAnim"), ex.base || ex.name);
+  formEx = ex; showDemo();
   $("formClose").focus();
 }
+// 3D figure where there is one (loads on first use), stick-figure diagram otherwise or while it loads
+let formEx = null, demoToken = 0;
+const model3dFor = (ex) => MODELS_3D[ex.name] || (ex.base && MODELS_3D[ex.base]) || null;
+function showDemo() {
+  const ex = formEx, token = ++demoToken, spec = model3dFor(ex);
+  const use3d = !!spec && settings.demoView !== "diagram";
+  $("formView").classList.toggle("hidden", !spec);
+  $("formView").innerHTML = spec ? [["3d", "3D model"], ["diagram", "Diagram"]].map(([id, label]) =>
+    `<button class="chip" role="radio" aria-checked="${(id === "3d") === use3d}" data-view="${id}">${label}</button>`).join("") : "";
+  $("formLegend").classList.add("hidden");
+  $("formAnim").classList.remove("loading3d");
+  stopDemo(); stopDemo = playDemo($("formAnim"), ex.base || ex.name);
+  if (!use3d) return;
+  $("formAnim").classList.add("loading3d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  import("./model3d.js")
+    .then((m) => m.play($("formAnim"), spec, { still, alive: () => token === demoToken }))
+    .then((h) => {
+      if (!h) return;
+      if (token !== demoToken) { h.stop(); return; }
+      stopDemo(); stopDemo = () => h.stop();
+      $("formLegend").classList.remove("hidden");
+      $("formPlay").classList.toggle("hidden", !still);
+      $("formPlay").onclick = () => { h.play(); $("formPlay").classList.add("hidden"); };
+    })
+    .catch(() => {})   // no WebGL or offline before first load: the diagram stays
+    .finally(() => { if (token === demoToken) $("formAnim").classList.remove("loading3d"); });
+}
+$("formView").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-view]"); if (!b) return;
+  settings.demoView = b.dataset.view; store.set("settings", settings); showDemo();
+});
 function closeForm() {
+  demoToken++;
   stopDemo(); stopDemo = () => {};
   $("formSheet").classList.add("hidden");
   formReturnFocus?.focus?.();

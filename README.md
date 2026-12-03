@@ -9,6 +9,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Change an exercise mid-workout (**⇄ Change exercise**): pick a similar move, or type the machine you're actually using (e.g. "Converging Lat Pulldown"). Your variations are saved for next time and tracked as their own lifts
 - Plans use your history: your regular main lifts stay in so you can keep adding weight, accessories you did in the last week rotate out, and body parts you trained in the last 2 days are marked on the home screen
 - An animated form demo for every exercise (tap the name or **How to do it**), plus a link to video demos
+- 3D model demos for 17 exercises (curls, raises, deadlifts, squats, push-ups and more) with the working muscles highlighted. Drag to turn the model, or switch back to the diagram. The 3D files (about 2 MB) download the first time you open one and then work offline
 - A workout mode with set tracking, plus a rest timer that vibrates and beeps when rest is over
 - Keeps the screen on during a workout and picks up where you left off if the app closes
 - Log weight (lb or kg) and reps for each set
@@ -22,6 +23,10 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - Light and dark mode: follows your phone's setting, or pick one under **Appearance** on the home screen
 - Back up your history to a file (or share it to Google Drive or email) and restore it on any phone
 - Optional automatic sync to your Google Drive (see setup below)
+
+## Credits
+- 3D body model and exercise motions come from [OpenGym3D](https://github.com/rickmzr/opengym3d) (MIT licence, © 2026 SylvesterAssiamahGK; see `3d/LICENSE`). To regenerate `3d/` from a downloaded OpenGym3D model pack, run `python3 tools/import_opengym3d.py <pack>/models 3d`.
+- 3D rendering uses [three.js](https://threejs.org) r170 (MIT licence; see `vendor/three/LICENSE`).
 
 ## Install on Android
 1. Open the GitHub Pages link (https://rickmzr.github.io/workout-app/) in **Chrome**.

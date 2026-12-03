@@ -212,6 +212,27 @@ function renderPose(d, pose) {
   const J = d.view === "front" ? solveFront(pose) : solveSide(pose);
   return drawFigure(J, d.props || [], d);
 }
+// exercises with a 3D demo (OpenGym3D pack, see model3d.js). prop: equipment drawn in the hands;
+// view: camera angle (side / front / q = three-quarter)
+const MODELS_3D = {
+  "Dumbbell Curl": { id: "bicep_curl", prop: "dumbbells" },
+  "EZ-Bar Curl": { id: "bicep_curl", prop: "barbell" },
+  "Hammer Curl": { id: "hammer_curl", prop: "dumbbells" },
+  "Standing Calf Raise": { id: "calf_raise", view: "side" },
+  "Dumbbell Calf Raise": { id: "calf_raise", prop: "dumbbells", view: "side" },
+  "Dumbbell Front Raise": { id: "front_raise", prop: "dumbbells", view: "side" },
+  "Dumbbell Lateral Raise": { id: "lateral_raise", prop: "dumbbells", view: "front" },
+  "Deadlift": { id: "deadlift", prop: "barbell", view: "oblique" },
+  "Barbell Romanian Deadlift": { id: "romanian_deadlift", prop: "barbell", view: "oblique" },
+  "Dumbbell Romanian Deadlift": { id: "romanian_deadlift", prop: "dumbbells", view: "side" },
+  "Bodyweight Squat": { id: "squat" },
+  "Dumbbell Sumo Squat": { id: "sumo_squat", prop: "single", view: "front" },
+  "Push-Up": { id: "push_up", view: "side" },
+  "Plank": { id: "plank", view: "side" },
+  "Wall Sit": { id: "wall_sit", prop: "wall", view: "side" },
+  "Overhead DB Tricep Extension": { id: "overhead_tricep_extension", prop: "single" },
+  "Superman Hold": { id: "superman", view: "side" },
+};
 const SVG_OPEN = `<svg viewBox="0 -20 240 192" class="demo-svg" aria-hidden="true">`;
 
 // crop the drawing to where this demo's figure and equipment actually move
