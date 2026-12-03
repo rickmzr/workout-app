@@ -243,14 +243,7 @@ $("exerciseList").addEventListener("click", (e) => {
   const demo = e.target.closest("[data-demo]");
   if (demo) { openForm(plan.items[+demo.dataset.demo].ex); return; }
   const b = e.target.closest("[data-swap]"); if (!b) return;
-  const i = +b.dataset.swap;
-  const cur = plan.items[i].ex;
-  const used = new Set(plan.items.map((it) => it.ex.name));
-  const alts = candidatesFor(cur.group, plan.equip, used);
-  const alt = alts.find((x) => x.type === cur.type) || alts[0];
-  if (!alt) { b.textContent = "No alt"; return; }
-  plan.items[i] = { ex: alt, ...setScheme(alt, plan.time) };
-  renderPlan();
+  openChange({ where: "plan", idx: +b.dataset.swap });
 });
 
 $("buildBtn").addEventListener("click", () => { buildPlan(); renderPlan(); show("plan"); });
@@ -636,9 +629,14 @@ let changeReturnFocus = null;
 // rough "same movement" score from the names: pulldown ~ pull-up, press ~ press, row ~ row
 const stems = (n) => new Set(n.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !["dumbbell", "barbell", "cable", "machine", "seated"].includes(w)).map((w) => w.slice(0, 4)));
 const likeness = (a, b) => { const sb = stems(b.base || b.name); return [...stems(a.name)].filter((w) => sb.has(w)).length; };
-function openChange() {
-  changeReturnFocus = document.activeElement;
-  const k = session.idx, it = session.plan.items[k], done = session.setsDone[k];
+// the same picker serves the plan screen's Swap (where = "plan") and the workout screen (where = "workout")
+let changeCtx = { where: "workout", idx: 0 };
+const ctxPlan = () => (changeCtx.where === "plan" ? plan : session.plan);
+function openChange(ctx = changeCtx) {
+  if ($("changeSheet").classList.contains("hidden")) changeReturnFocus = document.activeElement;
+  changeCtx = ctx;
+  const p = ctxPlan(), k = ctx.idx, it = p.items[k], done = ctx.where === "plan" ? 0 : session.setsDone[k];
+  $("changeKicker").textContent = ctx.where === "plan" ? "Swap exercise" : "Change exercise";
   $("changeTitle").textContent = `Instead of ${it.ex.name}`;
   // finished sets: keep them under the old name, or move them over (always moved if the exercise is finished)
   const all = done >= it.sets;
@@ -648,13 +646,15 @@ function openChange() {
     ? `Your ${plural(done, "finished set")} will be relabeled as the new exercise.`
     : `Also move my ${plural(done, "finished set")} to the new exercise (leave unticked to keep ${done === 1 ? "it" : "them"} as ${it.ex.name})`;
   $("customName").value = "";
-  const inPlan = new Set(session.plan.items.map((x) => x.ex.name));
+  const inPlan = new Set(p.items.map((x) => x.ex.name));
   const mine = customExercises().filter((c) => c.group === it.ex.group && !inPlan.has(c.name));
   $("customList").innerHTML = mine.length ? `<h3 class="section-label">Your variations</h3><div class="alt-list">${mine.map((c) => `
     <div class="alt-row"><button class="alt" data-pick="${encodeURIComponent(c.name)}"><span>${esc(c.name)}</span><small>like ${esc(c.base)}</small></button>
     <button class="ghost small alt-del" data-del="${encodeURIComponent(c.name)}" aria-label="Remove ${esc(c.name)} from this list">✕</button></div>`).join("")}</div>` : "";
-  // same body part, same kind of move first (main lift for main lift), any equipment since the gym may be busy
-  const alts = EXERCISES.filter((x) => x.group === it.ex.group && !inPlan.has(x.name))
+  // same body part, same kind of move first (main lift for main lift), similar names next.
+  // Planning: only the equipment you picked. Mid-workout: anything, since the gym may be busy.
+  const allowed = ctx.where === "plan" ? EQUIP.find((e) => e.id === p.equip).allows : null;
+  const alts = EXERCISES.filter((x) => x.group === it.ex.group && !inPlan.has(x.name) && (!allowed || allowed.includes(x.equip)))
     .sort((a, b) => (a.type !== it.ex.type) - (b.type !== it.ex.type) || likeness(b, it.ex) - likeness(a, it.ex) || (a.equip !== it.ex.equip) - (b.equip !== it.ex.equip));
   $("altList").innerHTML = alts.map((x) => `<button class="alt" data-pick="${encodeURIComponent(x.name)}"><span>${esc(x.name)}</span>
     <small>${EQUIP_LABEL[x.equip]} · ${x.type === "compound" ? "main lift" : "accessory"}${lastLog(x.name) ? " · done before" : ""}</small></button>`).join("")
@@ -664,6 +664,11 @@ function openChange() {
 }
 function closeChange() { $("changeSheet").classList.add("hidden"); changeReturnFocus?.focus?.(); }
 function changeExercise(ex) {
+  if (changeCtx.where === "plan") {
+    plan.items[changeCtx.idx] = { ex, ...setScheme(ex, plan.time) };
+    closeChange(); renderPlan();
+    return;
+  }
   const k = session.idx, it = session.plan.items[k], done = session.setsDone[k];
   const carryW = session.curWeight[k];
   const fresh = { ex, sets: it.sets, rest: setScheme(ex, session.plan.time).rest };
@@ -688,7 +693,7 @@ function changeExercise(ex) {
   saveSession(); closeChange(); renderActive();
   showToast(`⇄ Switched to <span>${esc(ex.name)}</span>`);
 }
-$("changeBtn").addEventListener("click", openChange);
+$("changeBtn").addEventListener("click", () => openChange({ where: "workout", idx: session.idx }));
 $("changeClose").addEventListener("click", closeChange);
 $("changeSheet").addEventListener("click", (e) => {
   if (e.target.id === "changeSheet") return closeChange();
@@ -706,7 +711,7 @@ $("customForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("customName").value.replace(/\s+/g, " ").trim().slice(0, 60);
   if (!name) { $("customName").focus(); return; }
-  const cur = session.plan.items[session.idx].ex;
+  const cur = ctxPlan().items[changeCtx.idx].ex;
   const all = [...EXERCISES, ...customExercises()];
   let ex = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
   if (!ex) {

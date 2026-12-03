@@ -5,7 +5,7 @@ A simple workout app for your phone. Pick how much time you have and the body pa
 - **Time:** 10, 15, 20, 30, 45 or 60 minutes
 - **Body parts:** full body, chest, back, shoulders, arms, legs, glutes, core (pick one or more)
 - **Equipment:** full gym, dumbbells only, or bodyweight
-- Swap any exercise, or shuffle the whole plan
+- Swap any exercise (pick from every option for that body part, or type your own), or shuffle the whole plan
 - Change an exercise mid-workout (**⇄ Change exercise**): pick a similar move, or type the machine you're actually using (e.g. "Converging Lat Pulldown"). Your variations are saved for next time and tracked as their own lifts
 - Plans use your history: your regular main lifts stay in so you can keep adding weight, accessories you did in the last week rotate out, and body parts you trained in the last 2 days are marked on the home screen
 - An animated form demo for every exercise (tap the name or **How to do it**), plus a link to video demos
